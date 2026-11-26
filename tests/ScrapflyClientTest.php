@@ -92,7 +92,7 @@ final class ScrapflyClientTest extends ClientTestCase
         ]);
 
         try {
-            $this->client([self::json($blocked, 422, ['retry-after' => '30'])])->scrape(new ScrapeConfig(url: 'https://x.io'));
+            $this->client([self::json($blocked, 422, ['retry-after' => '30'])])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (UnblockerException $exception) {
             self::assertTrue($exception->isRetryable());
@@ -102,14 +102,14 @@ final class ScrapflyClientTest extends ClientTestCase
 
         $this->expectException(ScrapeException::class);
         $blocked['result']['error']['code'] = 'ERR::SCRAPE::DNS_NAME_NOT_RESOLVED';
-        $this->client([self::json($blocked, 422)])->scrape(new ScrapeConfig(url: 'https://x.io'));
+        $this->client([self::json($blocked, 422)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAnApiErrorEnvelopeIsTyped(): void
     {
         try {
             $this->client([self::json(['error_id' => 'e1', 'http_code' => 401, 'code' => 'ERR::AUTH::INVALID_KEY', 'message' => 'Invalid API key'], 401)])
-                ->scrape(new ScrapeConfig(url: 'https://x.io'));
+                ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (BadApiKeyException $exception) {
             self::assertSame('Invalid API key', $exception->getMessage());
@@ -117,7 +117,7 @@ final class ScrapflyClientTest extends ClientTestCase
 
         $this->expectException(TooManyRequestsException::class);
         $this->client([self::json(['error_id' => 'e2', 'http_code' => 429, 'code' => 'ERR::SCRAPE::QUOTA_LIMIT_REACHED', 'message' => 'quota'], 429)])
-            ->scrape(new ScrapeConfig(url: 'https://x.io'));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAConcurrencyRejectionCarriesItsCode(): void
@@ -133,7 +133,7 @@ final class ScrapflyClientTest extends ClientTestCase
         ];
 
         try {
-            $this->client([self::json($rejected, 429)])->scrape(new ScrapeConfig(url: 'https://x.io'));
+            $this->client([self::json($rejected, 429)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (TooManyRequestsException $exception) {
             self::assertSame('ERR::SCRAPE::TOO_MANY_CONCURRENT_REQUEST', $exception->getErrorCode());
@@ -147,7 +147,7 @@ final class ScrapflyClientTest extends ClientTestCase
     {
         $bytes = "RIFF\x00\x01\xffWEBP";
         $response = $this->client([self::json(self::scrapeEnvelope(base64_encode($bytes), ['format' => 'binary']))])
-            ->scrape(new ScrapeConfig(url: 'https://x.io/image.webp'));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev/image.webp'));
 
         self::assertSame($bytes, $response->content());
         self::assertSame('binary', $response->format());
@@ -158,7 +158,7 @@ final class ScrapflyClientTest extends ClientTestCase
         $envelope = self::scrapeEnvelope('https://api.scrapfly.io/scrape/large-object/01J0?format=clob', ['format' => 'clob']);
         $client = $this->client([self::json($envelope), new Response(200, ['content-type' => 'text/plain'], str_repeat('a', 10))]);
 
-        $response = $client->scrape(new ScrapeConfig(url: 'https://x.io'));
+        $response = $client->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
 
         self::assertSame('aaaaaaaaaa', $response->content());
         self::assertSame('text', $response->format());
@@ -168,10 +168,10 @@ final class ScrapflyClientTest extends ClientTestCase
 
     public function testALargeObjectOffTheApiHostIsRefused(): void
     {
-        $envelope = self::scrapeEnvelope('https://elsewhere.example/blob/01J0', ['format' => 'blob']);
+        $envelope = self::scrapeEnvelope('https://httpbin.dev/blob/01J0', ['format' => 'blob']);
 
         try {
-            $this->client([self::json($envelope)])->scrape(new ScrapeConfig(url: 'https://x.io'));
+            $this->client([self::json($envelope)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (\Scrapfly\Exception\ScrapflyException $exception) {
             self::assertStringContainsString('not on the API host', $exception->getMessage());
@@ -182,7 +182,7 @@ final class ScrapflyClientTest extends ClientTestCase
     public function testHeadIsBuiltFromTheHeaders(): void
     {
         $response = $this->client([new Response(200, ['content-type' => 'text/html'])])
-            ->scrape(new ScrapeConfig(url: 'https://x.io', method: 'HEAD'));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', method: 'HEAD'));
 
         self::assertSame('HEAD', $this->sent[0]['request']->getMethod());
         self::assertTrue($response->isSuccess());
@@ -193,13 +193,13 @@ final class ScrapflyClientTest extends ClientTestCase
     public function testProxifiedReturnsTheTargetResponseAndThrowsARejection(): void
     {
         $response = $this->client([new Response(503, ['content-type' => 'text/html'], 'down')])
-            ->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+            ->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
         self::assertSame(503, $response->getStatusCode());
         self::assertSame('true', $this->query()['proxified_response']);
 
         $this->expectException(UnblockerException::class);
         $this->client([new Response(422, ['x-scrapfly-reject-code' => 'ERR::ASP::SHIELD_PROTECTION_FAILED', 'x-scrapfly-reject-description' => 'blocked'])])
-            ->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+            ->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAConnectionFailureIsRetriedAndNeverPrintsTheKey(): void
@@ -227,7 +227,7 @@ final class ScrapflyClientTest extends ClientTestCase
         $client = $this->client([$timeout, self::json(self::scrapeEnvelope())]);
 
         try {
-            $client->scrape(new ScrapeConfig(url: 'https://x.io'));
+            $client->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (TransportException $exception) {
             self::assertTrue($exception->isTimeout());
@@ -253,13 +253,13 @@ final class ScrapflyClientTest extends ClientTestCase
         $client = new ScrapflyClient($key, 'http://127.0.0.1:1');
 
         try {
-            $client->scrape(new ScrapeConfig(url: 'https://x.io'));
+            $client->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (TransportException $exception) {
             self::assertStringNotContainsString('0123456789abcdef', print_r(array_column($exception->getTrace(), 'args'), true));
         }
         try {
-            (new ScrapeConfig(url: 'https://x.io', extractionTemplate: 't', extractionEphemeralTemplate: ['a' => 1]))->toApiParams($key);
+            (new ScrapeConfig(url: 'https://web-scraping.dev', extractionTemplate: 't', extractionEphemeralTemplate: ['a' => 1]))->toApiParams($key);
             self::fail('no exception');
         } catch (\Scrapfly\Exception\ScrapeConfigException $exception) {
             self::assertStringNotContainsString('0123456789abcdef', print_r(array_column($exception->getTrace(), 'args'), true));
@@ -272,7 +272,7 @@ final class ScrapflyClientTest extends ClientTestCase
     {
         $client = $this->client([new Response(302, ['location' => 'http://169.254.169.254/latest/meta-data/']), new Response(200, [], 'metadata')]);
 
-        $response = $client->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+        $response = $client->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
 
         self::assertSame(302, $response->getStatusCode());
         self::assertCount(1, $this->sent);
@@ -285,17 +285,17 @@ final class ScrapflyClientTest extends ClientTestCase
         ]]];
 
         $this->expectException(TooManyRequestsException::class);
-        $this->client([self::json($rejected, 429)])->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+        $this->client([self::json($rejected, 429)])->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAWebhookJobIsReturnedNotThrown(): void
     {
         $queued = self::scrapeEnvelope('', ['status' => 'QUEUED', 'success' => null, 'error' => null]);
-        $scrape = $this->client([self::json($queued)])->scrape(new ScrapeConfig(url: 'https://x.io', webhook: 'my-hook'));
+        $scrape = $this->client([self::json($queued)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', webhook: 'my-hook'));
         self::assertSame('QUEUED', $scrape->result()['status']);
 
         $screenshot = $this->client([self::json(['success' => true, 'webhook_enqueued' => true, 'job_uuid' => 'j1'], 201)])
-            ->screenshot(new ScreenshotConfig(url: 'https://x.io', webhook: 'my-hook'));
+            ->screenshot(new ScreenshotConfig(url: 'https://web-scraping.dev', webhook: 'my-hook'));
         self::assertSame('j1', $screenshot->jobUuid);
         self::assertSame('', $screenshot->image);
 
@@ -308,7 +308,7 @@ final class ScrapflyClientTest extends ClientTestCase
     {
         $this->expectException(TooManyRequestsException::class);
         $this->client([new Response(429, ['x-scrapfly-reject-code' => '429', 'x-scrapfly-reject-description' => 'throttled', 'retry-after' => '10'])])
-            ->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+            ->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAProxifiedBlockAfterTheTargetAnsweredThrows(): void
@@ -316,13 +316,13 @@ final class ScrapflyClientTest extends ClientTestCase
         $blocked = self::scrapeEnvelope('', ['success' => false, 'status_code' => 403, 'error' => ['code' => 'ERR::ASP::SHIELD_PROTECTION_FAILED', 'message' => 'blocked']]);
 
         $this->expectException(UnblockerException::class);
-        $this->client([self::json($blocked, 422, ['x-scrapfly-log' => '01J0'])])->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+        $this->client([self::json($blocked, 422, ['x-scrapfly-log' => '01J0'])])->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAProxifiedTargetErrorIsKeptWhenAsked(): void
     {
         $response = $this->client([new Response(404, ['x-scrapfly-reject-code' => 'ERR::SCRAPE::BAD_UPSTREAM_RESPONSE', 'x-scrapfly-reject-http-code' => '404'], 'gone')])
-            ->scrapeProxified(new ScrapeConfig(url: 'https://x.io', raiseOnUpstreamError: false));
+            ->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev', raiseOnUpstreamError: false));
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('gone', (string) $response->getBody());
     }
@@ -338,7 +338,7 @@ final class ScrapflyClientTest extends ClientTestCase
         ], 'down')]);
 
         try {
-            $client->scrapeProxified(new ScrapeConfig(url: 'https://x.io'));
+            $client->scrapeProxified(new ScrapeConfig(url: 'https://web-scraping.dev'));
             self::fail('no exception');
         } catch (UpstreamHttpServerException $exception) {
             self::assertSame('ERR::SCRAPE::BAD_UPSTREAM_RESPONSE', $exception->getErrorCode());
@@ -352,20 +352,20 @@ final class ScrapflyClientTest extends ClientTestCase
         $rejected = ['x-scrapfly-reject-code' => 'ERR::SCRAPE::BAD_UPSTREAM_RESPONSE', 'x-scrapfly-reject-http-code' => '404', 'x-scrapfly-log' => '01J0'];
 
         try {
-            $this->client([new Response(404, $rejected)])->scrape(new ScrapeConfig(url: 'https://x.io', method: 'HEAD'));
+            $this->client([new Response(404, $rejected)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', method: 'HEAD'));
             self::fail('no exception');
         } catch (UpstreamHttpClientException $exception) {
             self::assertSame(404, $exception->getHttpStatusCode());
         }
 
         $response = $this->client([new Response(404, $rejected + ['content-type' => 'text/html'])])
-            ->scrape(new ScrapeConfig(url: 'https://x.io', method: 'HEAD', raiseOnUpstreamError: false));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', method: 'HEAD', raiseOnUpstreamError: false));
         self::assertFalse($response->isSuccess());
         self::assertSame(['content-type' => 'text/html'], $response->responseHeaders());
 
         $this->expectException(BadApiKeyException::class);
         $this->client([new Response(401, ['x-scrapfly-reject-code' => 'ERR::AUTH::INVALID_KEY'])])
-            ->scrape(new ScrapeConfig(url: 'https://x.io', method: 'HEAD'));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', method: 'HEAD'));
     }
 
     public function testATargetStatusIsNotTakenForTheAccounts(): void
@@ -373,18 +373,18 @@ final class ScrapflyClientTest extends ClientTestCase
         $blocked = self::scrapeEnvelope('', ['success' => false, 'status_code' => 429, 'error' => ['code' => 'ERR::ASP::SHIELD_PROTECTION_FAILED', 'message' => 'blocked']]);
 
         $this->expectException(UnblockerException::class);
-        $this->client([self::json($blocked, 422)])->scrape(new ScrapeConfig(url: 'https://x.io'));
+        $this->client([self::json($blocked, 422)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAFailedBinaryScrapeKeepsItsError(): void
     {
         $failed = self::scrapeEnvelope('', ['format' => 'binary', 'success' => false, 'status_code' => 404, 'error' => ['code' => 'ERR::SCRAPE::BAD_UPSTREAM_RESPONSE', 'message' => '404']]);
 
-        $response = $this->client([self::json($failed, 422)])->scrape(new ScrapeConfig(url: 'https://x.io/a.webp', raiseOnUpstreamError: false));
+        $response = $this->client([self::json($failed, 422)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev/a.webp', raiseOnUpstreamError: false));
         self::assertSame('', $response->content());
 
         $this->expectException(UpstreamHttpClientException::class);
-        $this->client([self::json($failed, 422)])->scrape(new ScrapeConfig(url: 'https://x.io/a.webp'));
+        $this->client([self::json($failed, 422)])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev/a.webp'));
     }
 
     public function testAMissingLargeObjectIsAnError(): void
@@ -393,7 +393,7 @@ final class ScrapflyClientTest extends ClientTestCase
 
         $this->expectException(ApiHttpClientException::class);
         $this->client([self::json($envelope), self::json(['error_id' => 'e', 'http_code' => 404, 'message' => 'expired'], 404)])
-            ->scrape(new ScrapeConfig(url: 'https://x.io'));
+            ->scrape(new ScrapeConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testVerifyIsLeftToTheClientUnlessSet(): void
@@ -416,9 +416,9 @@ final class ScrapflyClientTest extends ClientTestCase
         $client = $this->client([self::json(self::scrapeEnvelope('one')), self::json($blocked, 422), self::json(self::scrapeEnvelope('three'))]);
 
         $results = $client->concurrentScrape([
-            new ScrapeConfig(url: 'https://x.io/1'),
-            new ScrapeConfig(url: 'https://x.io/2'),
-            new ScrapeConfig(url: 'https://x.io/3'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/1'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/2'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/3'),
         ], concurrency: 1);
 
         self::assertInstanceOf(ScrapeResponse::class, $results[0]);
@@ -428,8 +428,8 @@ final class ScrapflyClientTest extends ClientTestCase
         self::assertSame('three', $results[2]->content());
 
         $results = $this->client([self::json(self::scrapeEnvelope('ok'))])->concurrentScrape([
-            new ScrapeConfig(url: 'https://x.io/1', extractionTemplate: 't', extractionEphemeralTemplate: ['a' => 1]),
-            new ScrapeConfig(url: 'https://x.io/2'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/1', extractionTemplate: 't', extractionEphemeralTemplate: ['a' => 1]),
+            new ScrapeConfig(url: 'https://web-scraping.dev/2'),
         ], concurrency: 2);
         self::assertInstanceOf(\Scrapfly\Exception\ScrapeConfigException::class, $results[0]);
         self::assertSame('ok', $results[1]->content());
@@ -437,25 +437,25 @@ final class ScrapflyClientTest extends ClientTestCase
 
     public function testScreenshotReturnsTheImage(): void
     {
-        $client = $this->client([new Response(200, ['content-type' => 'image/png', 'x-scrapfly-upstream-http-code' => '200', 'x-scrapfly-upstream-url' => 'https://x.io/'], "\x89PNG")]);
+        $client = $this->client([new Response(200, ['content-type' => 'image/png', 'x-scrapfly-upstream-http-code' => '200', 'x-scrapfly-upstream-url' => 'https://web-scraping.dev/'], "\x89PNG")]);
 
-        $screenshot = $client->screenshot(new ScreenshotConfig(url: 'https://x.io', format: ScreenshotFormat::Png, capture: 'fullpage', proxyPool: ProxyPool::Basic));
+        $screenshot = $client->screenshot(new ScreenshotConfig(url: 'https://web-scraping.dev', format: ScreenshotFormat::Png, capture: 'fullpage', proxyPool: ProxyPool::Basic));
 
         self::assertSame("\x89PNG", $screenshot->image);
         self::assertSame('png', $screenshot->extension());
         self::assertSame(200, $screenshot->upstreamStatusCode);
-        self::assertSame(['key' => self::KEY, 'url' => 'https://x.io', 'format' => 'png', 'capture' => 'fullpage', 'proxy_pool' => 'basic'], $this->query());
+        self::assertSame(['key' => self::KEY, 'url' => 'https://web-scraping.dev', 'format' => 'png', 'capture' => 'fullpage', 'proxy_pool' => 'basic'], $this->query());
 
         $this->expectException(ScreenshotApiException::class);
         $this->client([self::json(['error_id' => 'e', 'http_code' => 422, 'code' => 'ERR::SCREENSHOT::INVALID', 'message' => 'bad'], 422)])
-            ->screenshot(new ScreenshotConfig(url: 'https://x.io'));
+            ->screenshot(new ScreenshotConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testExtractPostsTheDocument(): void
     {
         $client = $this->client([self::json(['data' => ['name' => 'Box'], 'content_type' => 'application/json'])]);
 
-        $result = $client->extract(new ExtractionConfig(body: '<h1>Box</h1>', contentType: 'text/html', url: 'https://x.io/p/1', extractionPrompt: 'product name'));
+        $result = $client->extract(new ExtractionConfig(body: '<h1>Box</h1>', contentType: 'text/html', url: 'https://web-scraping.dev/p/1', extractionPrompt: 'product name'));
 
         $request = $this->sent[0]['request'];
         self::assertSame('POST', $request->getMethod());
