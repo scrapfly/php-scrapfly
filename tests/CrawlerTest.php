@@ -50,12 +50,12 @@ final class CrawlerTest extends ClientTestCase
     {
         $client = $this->client([self::json(['crawler_uuid' => 'c1', 'status' => 'PENDING'])]);
 
-        $client->startCrawl(new CrawlerConfig(urlList: ['https://x.io/1', 'https://x.io/2'], pageLimit: 2));
+        $client->startCrawl(new CrawlerConfig(urlList: ['https://web-scraping.dev/1', 'https://web-scraping.dev/2'], pageLimit: 2));
 
         $request = $this->sent[0]['request'];
         $body = (string) $request->getBody();
         self::assertStringStartsWith('multipart/form-data; boundary=', $request->getHeaderLine('content-type'));
-        self::assertStringContainsString("https://x.io/1\nhttps://x.io/2", $body);
+        self::assertStringContainsString("https://web-scraping.dev/1\nhttps://web-scraping.dev/2", $body);
         self::assertStringContainsString('{"page_limit":2}', $body);
     }
 
@@ -63,12 +63,12 @@ final class CrawlerTest extends ClientTestCase
     {
         $cases = [
             fn () => new CrawlerConfig(),
-            fn () => new CrawlerConfig(url: 'https://x.io', remoteUrlList: 'https://x.io/list.txt'),
-            fn () => new CrawlerConfig(url: 'https://x.io', excludePaths: ['/a'], includeOnlyPaths: ['/b']),
-            fn () => new CrawlerConfig(url: 'https://x.io', refreshInterval: 60),
-            fn () => new CrawlerConfig(url: 'https://x.io', contentFormats: ['pdf']),
+            fn () => new CrawlerConfig(url: 'https://web-scraping.dev', remoteUrlList: 'https://web-scraping.dev/list.txt'),
+            fn () => new CrawlerConfig(url: 'https://web-scraping.dev', excludePaths: ['/a'], includeOnlyPaths: ['/b']),
+            fn () => new CrawlerConfig(url: 'https://web-scraping.dev', refreshInterval: 60),
+            fn () => new CrawlerConfig(url: 'https://web-scraping.dev', contentFormats: ['pdf']),
             fn () => new CrawlerConfig(urlList: []),
-            fn () => new CrawlerConfig(url: 'https://x.io', urlList: []),
+            fn () => new CrawlerConfig(url: 'https://web-scraping.dev', urlList: []),
         ];
         foreach ($cases as $index => $case) {
             try {
@@ -84,8 +84,8 @@ final class CrawlerTest extends ClientTestCase
     {
         $client = $this->client([
             self::json(['crawler_uuid' => 'c1', 'status' => 'DONE', 'is_success' => true, 'is_finished' => true, 'state' => ['urls_visited' => 5], 'search' => ['status' => 'READY']]),
-            new Response(200, ['content-type' => 'text/plain'], "https://x.io/?ids=1,2,timeout\nhttps://x.io/b\n"),
-            self::json(['contents' => ['https://x.io/a' => ['markdown' => '# A']], 'links' => ['next' => null]]),
+            new Response(200, ['content-type' => 'text/plain'], "https://web-scraping.dev/?ids=1,2,timeout\nhttps://web-scraping.dev/b\n"),
+            self::json(['contents' => ['https://web-scraping.dev/a' => ['markdown' => '# A']], 'links' => ['next' => null]]),
             new Response(200, ['content-type' => 'application/gzip'], 'WARC'),
         ]);
 
@@ -95,12 +95,12 @@ final class CrawlerTest extends ClientTestCase
         self::assertSame(5, $status->state()['urls_visited']);
 
         $urls = $client->crawlUrls('c1', 'failed');
-        self::assertSame('https://x.io/?ids=1,2', $urls->urls[0]->url);
+        self::assertSame('https://web-scraping.dev/?ids=1,2', $urls->urls[0]->url);
         self::assertSame('timeout', $urls->urls[0]->reason);
         self::assertNull($urls->urls[1]->reason);
         self::assertSame('failed', $this->query(1)['status']);
 
-        self::assertSame('# A', $client->crawlContents('c1', CrawlerContentFormat::Markdown)->contents['https://x.io/a']['markdown']);
+        self::assertSame('# A', $client->crawlContents('c1', CrawlerContentFormat::Markdown)->contents['https://web-scraping.dev/a']['markdown']);
         self::assertSame('markdown', $this->query(2)['formats']);
 
         self::assertSame('WARC', $client->crawlArtifact('c1')->data);
@@ -121,13 +121,13 @@ final class CrawlerTest extends ClientTestCase
 
     public function testSearchSendsTheRetrievalOptions(): void
     {
-        $client = $this->client([self::json(['results' => [['rank' => 1, 'url' => 'https://x.io/a']], 'completeness' => 'exact', 'skipped' => [], 'cursor' => 'n2'])]);
+        $client = $this->client([self::json(['results' => [['rank' => 1, 'url' => 'https://web-scraping.dev/a']], 'completeness' => 'exact', 'skipped' => [], 'cursor' => 'n2'])]);
 
-        $search = $client->crawlSearch(['c1', 'c2'], 'chocolate', limit: 5, mode: CrawlerSearchMode::Hybrid, filters: ['url_prefix' => 'https://x.io/'], cursor: 'n1');
+        $search = $client->crawlSearch(['c1', 'c2'], 'chocolate', limit: 5, mode: CrawlerSearchMode::Hybrid, filters: ['url_prefix' => 'https://web-scraping.dev/'], cursor: 'n1');
 
         self::assertTrue($search->isExact());
         self::assertSame('n2', $search->cursor());
-        self::assertSame(['query' => 'chocolate', 'crawl_ids' => ['c1', 'c2'], 'limit' => 5, 'mode' => 'hybrid', 'filters' => ['url_prefix' => 'https://x.io/'], 'cursor' => 'n1'], $this->jsonBody());
+        self::assertSame(['query' => 'chocolate', 'crawl_ids' => ['c1', 'c2'], 'limit' => 5, 'mode' => 'hybrid', 'filters' => ['url_prefix' => 'https://web-scraping.dev/'], 'cursor' => 'n1'], $this->jsonBody());
     }
 
     public function testPromptStreamsItsEvents(): void
@@ -255,14 +255,14 @@ final class CrawlerTest extends ClientTestCase
             self::json(['prompt' => 'p', 'data' => ['a' => 1], 'sources' => [], 'sources_dropped' => 0, 'truncated' => false, 'search' => self::SEARCH]),
         ]);
 
-        $crawl = (new Crawl($client, new CrawlerConfig(url: 'https://x.io', search: true)))->start()->wait(pollInterval: 0.0, searchable: true);
+        $crawl = (new Crawl($client, new CrawlerConfig(url: 'https://web-scraping.dev', search: true)))->start()->wait(pollInterval: 0.0, searchable: true);
 
         self::assertSame('c1', $crawl->uuid());
         self::assertSame(['a' => 1], $crawl->extract('p', ['type' => 'object'])->data);
         self::assertSame(['c1'], $this->jsonBody(4)['crawl_ids']);
 
         $this->expectException(CrawlerException::class);
-        (new Crawl($client, new CrawlerConfig(url: 'https://x.io')))->status();
+        (new Crawl($client, new CrawlerConfig(url: 'https://web-scraping.dev')))->status();
     }
 
     public function testWaitOnACancelledCrawl(): void
@@ -278,7 +278,7 @@ final class CrawlerTest extends ClientTestCase
     public function testStartWithoutAUuidIsAnError(): void
     {
         $this->expectException(CrawlerException::class);
-        $this->client([self::json(['status' => 'PENDING'])])->startCrawl(new CrawlerConfig(url: 'https://x.io'));
+        $this->client([self::json(['status' => 'PENDING'])])->startCrawl(new CrawlerConfig(url: 'https://web-scraping.dev'));
     }
 
     public function testAMalformedFrameIsACrawlerError(): void
@@ -299,7 +299,7 @@ final class CrawlerTest extends ClientTestCase
     {
         $client = $this->client([self::json(['crawler_uuid' => 'c1', 'status' => 'PENDING'])]);
 
-        $client->startCrawl(new CrawlerConfig(urlList: ['https://x.io/a']));
+        $client->startCrawl(new CrawlerConfig(urlList: ['https://web-scraping.dev/a']));
 
         $body = (string) $this->sent[0]['request']->getBody();
         self::assertMatchesRegularExpression('/name="config"; filename="config.json"\r\n(?:[^\r\n]+\r\n)*\r\n\{\}\r\n/', $body);
@@ -340,16 +340,16 @@ final class CrawlerTest extends ClientTestCase
         $page = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Box</h1>\r\n\r\nafter the blank line";
         $records = [
             self::warcRecord('warcinfo', null, "software: crawler\r\n"),
-            self::warcRecord('request', 'https://x.io/a', "GET /a HTTP/1.1\r\nHost: x.io\r\n\r\n"),
-            self::warcRecord('response', 'https://x.io/a', $page),
-            self::warcRecord('response', 'https://x.io/big', "HTTP/1.1 404 Not Found\r\n\r\n" . str_repeat(random_bytes(1024), 200)),
+            self::warcRecord('request', 'https://web-scraping.dev/a', "GET /a HTTP/1.1\r\nHost: web-scraping.dev\r\n\r\n"),
+            self::warcRecord('response', 'https://web-scraping.dev/a', $page),
+            self::warcRecord('response', 'https://web-scraping.dev/big', "HTTP/1.1 404 Not Found\r\n\r\n" . str_repeat(random_bytes(1024), 200)),
         ];
 
         foreach ([implode('', $records), implode('', array_map('gzencode', $records))] as $data) {
             $pages = (new CrawlerArtifact('warc', $data))->pages();
 
             self::assertCount(2, $pages);
-            self::assertSame('https://x.io/a', $pages[0]['url']);
+            self::assertSame('https://web-scraping.dev/a', $pages[0]['url']);
             self::assertSame(200, $pages[0]['status_code']);
             self::assertSame('text/html', $pages[0]['headers']['content-type']);
             self::assertSame("<h1>Box</h1>\r\n\r\nafter the blank line", $pages[0]['content']);
@@ -360,7 +360,7 @@ final class CrawlerTest extends ClientTestCase
 
     public function testWarcPagesJoinARepeatedHeader(): void
     {
-        $pages = (new CrawlerArtifact('warc', self::warcRecord('response', 'https://x.io/', "HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\nok")))->pages();
+        $pages = (new CrawlerArtifact('warc', self::warcRecord('response', 'https://web-scraping.dev/', "HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\nok")))->pages();
 
         self::assertSame('a=1, b=2', $pages[0]['headers']['set-cookie']);
     }
@@ -377,7 +377,7 @@ final class CrawlerTest extends ClientTestCase
     public function testBytesAfterTheLastGzipMemberAreAnError(): void
     {
         $this->expectExceptionMessage('not gzip');
-        (new CrawlerArtifact('warc', gzencode(self::warcRecord('response', 'https://x.io/', "HTTP/1.1 200 OK\r\n\r\nok")) . 'trailing'))->pages();
+        (new CrawlerArtifact('warc', gzencode(self::warcRecord('response', 'https://web-scraping.dev/', "HTTP/1.1 200 OK\r\n\r\nok")) . 'trailing'))->pages();
     }
 
     public function testPagesReadsOnlyAWarc(): void

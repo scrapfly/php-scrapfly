@@ -36,7 +36,7 @@ final class CloudBrowserTest extends ClientTestCase
             shareCdp: true,
         ));
 
-        self::assertStringStartsWith('wss://browser.example.test?', $url);
+        self::assertStringStartsWith('wss://browser.web-scraping.dev?', $url);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         self::assertSame([
             'api_key' => self::KEY,
@@ -92,7 +92,7 @@ final class CloudBrowserTest extends ClientTestCase
     public function testUnblockPostsToTheBrowserHostOnce(): void
     {
         $client = $this->browserClient([
-            self::json(['ws_url' => 'wss://browser.example.test/cdp/1', 'session_id' => 's1', 'run_id' => 'r1']),
+            self::json(['ws_url' => 'wss://browser.web-scraping.dev/cdp/1', 'session_id' => 's1', 'run_id' => 'r1']),
             new \GuzzleHttp\Exception\ConnectException('reset', new \GuzzleHttp\Psr7\Request('POST', '/')),
         ]);
 
@@ -100,7 +100,7 @@ final class CloudBrowserTest extends ClientTestCase
 
         self::assertSame('s1', $result['session_id']);
         $request = $this->sent[0]['request'];
-        self::assertSame('https://browser.example.test/unblock', (string) $request->getUri()->withQuery(''));
+        self::assertSame('https://browser.web-scraping.dev/unblock', (string) $request->getUri()->withQuery(''));
         self::assertSame(self::KEY, $this->query()['key']);
         self::assertSame(['url' => 'https://web-scraping.dev/products', 'country' => 'us', 'session' => 'shop', 'enable_mcp' => true], $this->jsonBody());
 
@@ -116,7 +116,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testALongUnblockNavigationIsWaitedFor(): void
     {
-        $client = $this->browserClient([self::json(['ws_url' => 'wss://browser.example.test/cdp/1', 'session_id' => 's1', 'run_id' => 'r1'])]);
+        $client = $this->browserClient([self::json(['ws_url' => 'wss://browser.web-scraping.dev/cdp/1', 'session_id' => 's1', 'run_id' => 'r1'])]);
 
         $client->cloudBrowserUnblock(new UnblockConfig(url: 'https://web-scraping.dev/products', timeout: 240));
 
@@ -214,6 +214,6 @@ final class CloudBrowserTest extends ClientTestCase
         $stack = HandlerStack::create(new MockHandler($replies));
         $stack->push(Middleware::history($this->sent));
 
-        return new ScrapflyClient(self::KEY, 'https://api.example.test', new Client(['handler' => $stack]), cloudBrowserHost: 'wss://browser.example.test/');
+        return new ScrapflyClient(self::KEY, 'https://api.web-scraping.dev', new Client(['handler' => $stack]), cloudBrowserHost: 'wss://browser.web-scraping.dev/');
     }
 }

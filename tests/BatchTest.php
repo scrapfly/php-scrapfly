@@ -137,7 +137,7 @@ final class BatchTest extends ClientTestCase
         ]);
         $client = $this->client([new Response(200, ['content-type' => 'multipart/mixed; boundary=' . self::BOUNDARY, 'content-encoding' => 'gzip'], gzencode($body))]);
 
-        $results = iterator_to_array($client->scrapeBatch([new ScrapeConfig(url: 'https://x.io/a', correlationId: 'a'), new ScrapeConfig(url: 'https://x.io/b', correlationId: 'b')]));
+        $results = iterator_to_array($client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev/a', correlationId: 'a'), new ScrapeConfig(url: 'https://web-scraping.dev/b', correlationId: 'b')]));
 
         self::assertSame(20000, strlen($results['a']->content()));
         self::assertSame('b', $results['b']->content());
@@ -150,7 +150,7 @@ final class BatchTest extends ClientTestCase
         $client = $this->client([new Response(422, ['content-type' => 'application/json', 'content-encoding' => 'gzip'], gzencode('{"code":"ERR::SCRAPE::BATCH_CONFIG","message":"not on this plan","http_code":422}'))]);
 
         $this->expectExceptionMessage('not on this plan');
-        $client->scrapeBatch([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')]);
+        $client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')]);
     }
 
     public function testMsgpackPartsDecode(): void
@@ -169,8 +169,8 @@ final class BatchTest extends ClientTestCase
     {
         $client = $this->client([]);
         foreach ([
-            [new ScrapeConfig(url: 'https://x.io', correlationId: 'a'), new ScrapeConfig(url: 'https://x.io')],
-            [new ScrapeConfig(url: 'https://x.io', correlationId: 'a'), new ScrapeConfig(url: 'https://x.io', correlationId: 'a')],
+            [new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a'), new ScrapeConfig(url: 'https://web-scraping.dev')],
+            [new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a'), new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')],
             [],
         ] as $configs) {
             try {
@@ -188,7 +188,7 @@ final class BatchTest extends ClientTestCase
         $client = $this->client([self::json(['code' => 'ERR::SCRAPE::CONFIG_ERROR', 'message' => 'not on this plan', 'http_code' => 400], 400)]);
 
         $this->expectExceptionMessage('not on this plan');
-        $client->scrapeBatch([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')]);
+        $client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')]);
     }
 
     public function testAnAsyncBatchHandsEachPartOverBeforeTheTransferEnds(): void
@@ -213,7 +213,7 @@ final class BatchTest extends ClientTestCase
         $client = new ScrapflyClient(self::KEY, 'https://api.scrapfly.io', new Client(['handler' => HandlerStack::create($handler)]));
 
         $promise = $client->scrapeBatchAsync(
-            [new ScrapeConfig(url: 'https://x.io/1', correlationId: 'first'), new ScrapeConfig(url: 'https://x.io/2', correlationId: 'second')],
+            [new ScrapeConfig(url: 'https://web-scraping.dev/1', correlationId: 'first'), new ScrapeConfig(url: 'https://web-scraping.dev/2', correlationId: 'second')],
             static function (string $correlationId, ScrapeResponse|ResponseInterface|ScrapflyException $result) use (&$events): void {
                 $events[] = $correlationId . '=' . ($result instanceof ScrapeResponse ? $result->content() : '?');
             },
@@ -234,10 +234,10 @@ final class BatchTest extends ClientTestCase
         ]);
         $results = [];
 
-        $batch = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')], static function (string $correlationId, $result) use (&$results): void {
+        $batch = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')], static function (string $correlationId, $result) use (&$results): void {
             $results[$correlationId] = $result;
         }, format: 'json');
-        $other = (new Client(['handler' => HandlerStack::create(new MockHandler([new Response(204)]))]))->requestAsync('GET', 'https://x.io');
+        $other = (new Client(['handler' => HandlerStack::create(new MockHandler([new Response(204)]))]))->requestAsync('GET', 'https://web-scraping.dev');
         PromiseUtils::all([$batch, $other])->wait();
 
         self::assertSame('ok', $results['a']->content());
@@ -248,7 +248,7 @@ final class BatchTest extends ClientTestCase
     public function testAnAsyncBatchRefusedAsAWholeRejects(): void
     {
         $client = $this->client([self::json(['code' => 'ERR::SCRAPE::BATCH_CONFIG', 'message' => 'not on this plan', 'http_code' => 422], 422)]);
-        $promise = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')], static function (): void {
+        $promise = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')], static function (): void {
             self::fail('a refused batch delivered a part');
         });
 
@@ -264,7 +264,7 @@ final class BatchTest extends ClientTestCase
     public function testWhatTheCallbackThrowsRejectsTheBatch(): void
     {
         $client = $this->client([self::batchResponse([[['Content-Type' => 'application/json', 'X-Scrapfly-Correlation-Id' => 'a'], json_encode(self::scrapeEnvelope('ok'))]])]);
-        $promise = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')], static function (): void {
+        $promise = $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')], static function (): void {
             throw new \DomainException('stop');
         });
 
@@ -277,24 +277,24 @@ final class BatchTest extends ClientTestCase
         $client = $this->client([]);
 
         $this->expectException(ScrapeConfigException::class);
-        $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://x.io')], static function (): void {
+        $client->scrapeBatchAsync([new ScrapeConfig(url: 'https://web-scraping.dev')], static function (): void {
         });
     }
 
     public function testAProxifiedConfigIsRefusedByScrape(): void
     {
         $this->expectExceptionMessage('scrapeProxified()');
-        $this->client([])->scrape(new ScrapeConfig(url: 'https://x.io', proxifiedResponse: true));
+        $this->client([])->scrape(new ScrapeConfig(url: 'https://web-scraping.dev', proxifiedResponse: true));
     }
 
     public function testClassifySendsTheResponseItIsGiven(): void
     {
         $client = $this->client([self::json(['blocked' => true, 'antibot' => 'cloudflare', 'cost' => 1])]);
 
-        self::assertSame(['blocked' => true, 'antibot' => 'cloudflare', 'cost' => 1], $client->classify('https://x.io', 403, ['cf-ray' => '1'], '<html>'));
-        self::assertSame(['url' => 'https://x.io', 'status_code' => 403, 'method' => 'GET', 'headers' => ['cf-ray' => '1'], 'body' => '<html>'], $this->jsonBody());
+        self::assertSame(['blocked' => true, 'antibot' => 'cloudflare', 'cost' => 1], $client->classify('https://web-scraping.dev', 403, ['cf-ray' => '1'], '<html>'));
+        self::assertSame(['url' => 'https://web-scraping.dev', 'status_code' => 403, 'method' => 'GET', 'headers' => ['cf-ray' => '1'], 'body' => '<html>'], $this->jsonBody());
         $client = $this->client([self::json(['blocked' => false, 'cost' => 1])]);
-        $client->classify('https://x.io', 200, ['set-cookie' => ['a=1', 'b=2']], "caf\xe9");
+        $client->classify('https://web-scraping.dev', 200, ['set-cookie' => ['a=1', 'b=2']], "caf\xe9");
         self::assertSame(['set-cookie' => 'a=1, b=2'], $this->jsonBody()['headers'], "PSR-7's getHeaders() as is");
         self::assertSame("caf\u{FFFD}", $this->jsonBody()['body'], 'a body that is not UTF-8 is still sent');
     }
@@ -325,9 +325,9 @@ final class BatchTest extends ClientTestCase
             self::json(['code' => 'ERR::SCHEDULER::CONFIG_ERROR', 'message' => 'webhook_name is required', 'http_code' => 422], 422),
         ]);
 
-        self::assertSame('s1', $client->createScrapeSchedule(['url' => 'https://x.io', 'render_js' => true], new ScheduleRequest('hook', new ScheduleRecurrence(cron: '0 */6 * * *'), maxRetries: 2))['id']);
+        self::assertSame('s1', $client->createScrapeSchedule(['url' => 'https://web-scraping.dev', 'render_js' => true], new ScheduleRequest('hook', new ScheduleRecurrence(cron: '0 */6 * * *'), maxRetries: 2))['id']);
         self::assertSame([
-            'scrape_config' => ['url' => 'https://x.io', 'render_js' => true],
+            'scrape_config' => ['url' => 'https://web-scraping.dev', 'render_js' => true],
             'webhook_name' => 'hook',
             'allow_concurrency' => false,
             'retry_on_failure' => false,
@@ -343,7 +343,7 @@ final class BatchTest extends ClientTestCase
         self::assertSame('DELETE', $this->sent[2]['request']->getMethod());
 
         try {
-            $client->createCrawlerSchedule(['url' => 'https://x.io'], new ScheduleRequest(''));
+            $client->createCrawlerSchedule(['url' => 'https://web-scraping.dev'], new ScheduleRequest(''));
             self::fail('a schedule without a webhook was accepted');
         } catch (ScheduleException $e) {
             self::assertSame('ERR::SCHEDULER::CONFIG_ERROR', $e->getErrorCode());
@@ -359,8 +359,8 @@ final class BatchTest extends ClientTestCase
         ])]);
 
         iterator_to_array($client->scrapeBatch([
-            new ScrapeConfig(url: 'https://x.io/api', method: 'POST', body: '{"q":1}', correlationId: 'post'),
-            new ScrapeConfig(url: 'https://x.io/page', correlationId: 'get'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/api', method: 'POST', body: '{"q":1}', correlationId: 'post'),
+            new ScrapeConfig(url: 'https://web-scraping.dev/page', correlationId: 'get'),
         ]));
 
         $configs = $this->jsonBody()['configs'];
@@ -382,7 +382,7 @@ final class BatchTest extends ClientTestCase
 
         $seen = [];
         try {
-            foreach ($client->scrapeBatch([new ScrapeConfig(url: 'https://x.io/a', correlationId: 'a'), new ScrapeConfig(url: 'https://x.io/b', correlationId: 'b')]) as $correlationId => $result) {
+            foreach ($client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev/a', correlationId: 'a'), new ScrapeConfig(url: 'https://web-scraping.dev/b', correlationId: 'b')]) as $correlationId => $result) {
                 $seen[] = $correlationId;
             }
             self::fail('a cut batch ended as if it were complete');
@@ -406,7 +406,7 @@ final class BatchTest extends ClientTestCase
         ])]);
 
         $results = iterator_to_array($client->scrapeBatch(array_map(
-            static fn (string $id): ScrapeConfig => new ScrapeConfig(url: "https://x.io/{$id}", correlationId: $id, proxifiedResponse: true),
+            static fn (string $id): ScrapeConfig => new ScrapeConfig(url: "https://web-scraping.dev/{$id}", correlationId: $id, proxifiedResponse: true),
             ['page', 'odd', 'failed', 'api'],
         )));
 
@@ -433,7 +433,7 @@ final class BatchTest extends ClientTestCase
             ])],
         ])]);
 
-        $results = iterator_to_array($client->scrapeBatch([new ScrapeConfig(url: 'https://x.io', correlationId: 'hook', webhook: 'my-hook')]));
+        $results = iterator_to_array($client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'hook', webhook: 'my-hook')]));
 
         self::assertInstanceOf(ScrapeResponse::class, $results['hook']);
     }
@@ -443,7 +443,7 @@ final class BatchTest extends ClientTestCase
         $client = $this->client([self::json(['code' => 'ERR::SCRAPE::TOO_MANY_CONCURRENT_REQUEST', 'message' => 'busy', 'retryable' => true], 429, ['retry-after' => '5'])]);
 
         try {
-            $client->scrapeBatch([new ScrapeConfig(url: 'https://x.io', correlationId: 'a')]);
+            $client->scrapeBatch([new ScrapeConfig(url: 'https://web-scraping.dev', correlationId: 'a')]);
             self::fail('a refused batch was accepted');
         } catch (ScrapflyException $e) {
             self::assertSame(5, $e->getRetryAfter());
@@ -475,7 +475,7 @@ final class BatchTest extends ClientTestCase
         $client = new ScrapflyClient(self::KEY, 'https://api.scrapfly.io', new Client(['handler' => HandlerStack::create($handler)]));
 
         $client->scrapeBatchAsync(
-            [new ScrapeConfig(url: 'https://x.io/big', correlationId: 'big'), new ScrapeConfig(url: 'https://x.io/small', correlationId: 'small')],
+            [new ScrapeConfig(url: 'https://web-scraping.dev/big', correlationId: 'big'), new ScrapeConfig(url: 'https://web-scraping.dev/small', correlationId: 'small')],
             static function (string $correlationId, ScrapeResponse|ResponseInterface|ScrapflyException $result) use (&$events): void {
                 $events[] = $correlationId . '=' . ($result instanceof ScrapeResponse ? strlen($result->content()) : $result::class);
             },
