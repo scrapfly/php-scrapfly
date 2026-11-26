@@ -24,6 +24,7 @@ final class CloudBrowserTest extends ClientTestCase
             os: 'linux',
             country: 'us',
             languages: ['en-US', ' fr ', ''],
+            session: 'shared-shop',
             autoClose: false,
             timeout: 600,
             extensions: ['ext1', 'ext2'],
@@ -32,6 +33,7 @@ final class CloudBrowserTest extends ClientTestCase
             vault: 'v1',
             vaultKey: 'k+/=',
             hitlAllowedNetworks: ['10.0.0.0/8'],
+            shareCdp: true,
         ));
 
         self::assertStringStartsWith('wss://browser.example.test?', $url);
@@ -40,6 +42,7 @@ final class CloudBrowserTest extends ClientTestCase
             'api_key' => self::KEY,
             'proxy_pool' => 'residential',
             'os' => 'linux',
+            'session' => 'shared-shop',
             'country' => 'us',
             'languages' => 'en-US,fr',
             'timeout' => '600',
@@ -49,6 +52,7 @@ final class CloudBrowserTest extends ClientTestCase
             'vault_key' => 'k+/=',
             'hitl_allowed_networks' => '10.0.0.0/8',
             'auto_close' => 'false',
+            'share_cdp' => 'true',
             'block_images' => 'true',
         ], $query);
     }

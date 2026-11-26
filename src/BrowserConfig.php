@@ -69,6 +69,7 @@ final class BrowserConfig
         #[\SensitiveParameter]
         public ?string $rtcPassword = null,
         public array $hitlAllowedNetworks = [],
+        public ?bool $shareCdp = null,
     ) {
         if ($timeout !== null && $timeout > self::MAX_TIMEOUT) {
             throw new ConfigException('timeout cannot exceed ' . self::MAX_TIMEOUT . ' seconds');
@@ -80,6 +81,7 @@ final class BrowserConfig
     {
         $flags = [
             'auto_close' => $this->autoClose,
+            'share_cdp' => $this->shareCdp,
             'debug' => $this->debug,
             'block_images' => $this->blockImages,
             'block_styles' => $this->blockStyles,
