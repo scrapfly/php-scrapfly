@@ -12,6 +12,7 @@ use GuzzleHttp\Psr7\Response;
 use Scrapfly\BrowserConfig;
 use Scrapfly\Exception\CloudBrowserException;
 use Scrapfly\Exception\ConfigException;
+use Scrapfly\NetworkPolicy;
 use Scrapfly\ScrapflyClient;
 use Scrapfly\UnblockConfig;
 
@@ -57,11 +58,27 @@ final class CloudBrowserTest extends ClientTestCase
         ], $query);
     }
 
+    public function testNetworkPolicyReachesTheWebSocketQuery(): void
+    {
+        $client = $this->browserClient([]);
+        foreach ([
+            [NetworkPolicy::block('httpbin.dev'), ['block' => ['httpbin.dev']]],
+            [NetworkPolicy::allow('web-scraping.dev', '192.0.2.7'), ['allow' => ['web-scraping.dev', '192.0.2.7']]],
+            [new NetworkPolicy(allow: ['web-scraping.dev'], block: ['ads.web-scraping.dev']), ['allow' => ['web-scraping.dev'], 'block' => ['ads.web-scraping.dev']]],
+        ] as [$policy, $expected]) {
+            $url = $client->cloudBrowserUrl(new BrowserConfig(networkPolicy: $policy));
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            self::assertSame($expected, json_decode($query['network_policy'], true, flags: JSON_THROW_ON_ERROR));
+        }
+    }
+
     public function testTheDefaultUrlCarriesTheKeyAlone(): void
     {
         $client = new ScrapflyClient(self::KEY);
 
-        self::assertSame('wss://browser.scrapfly.io?api_key=' . self::KEY, $client->cloudBrowserUrl());
+        $url = 'wss://browser.scrapfly.io?api_key=' . self::KEY;
+        self::assertSame($url, $client->cloudBrowserUrl());
+        self::assertSame($url, $client->cloudBrowserUrl(new BrowserConfig(networkPolicy: new NetworkPolicy())));
     }
 
     public function testVncPasswordIsSaltedWithTheKey(): void

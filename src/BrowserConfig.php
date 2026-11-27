@@ -70,6 +70,7 @@ final class BrowserConfig
         public ?string $rtcPassword = null,
         public array $hitlAllowedNetworks = [],
         public ?bool $shareCdp = null,
+        public ?NetworkPolicy $networkPolicy = null,
     ) {
         if ($timeout !== null && $timeout > self::MAX_TIMEOUT) {
             throw new ConfigException('timeout cannot exceed ' . self::MAX_TIMEOUT . ' seconds');
@@ -114,6 +115,7 @@ final class BrowserConfig
             'rtc_username' => $this->rtcUsername,
             'rtc_password' => $this->rtcPassword,
             'hitl_allowed_networks' => self::joined($this->hitlAllowedNetworks),
+            'network_policy' => $this->networkPolicy?->toQueryValue(),
         ] + array_map(static fn (?bool $flag): ?string => $flag === null ? null : Util::bool($flag), $flags);
 
         return array_filter($query, static fn (?string $value): bool => $value !== null);

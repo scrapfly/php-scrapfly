@@ -265,16 +265,19 @@ $promise->wait();
 
 ```php
 use Scrapfly\BrowserConfig;
+use Scrapfly\NetworkPolicy;
 use Scrapfly\UnblockConfig;
 
 // The CDP WebSocket URL, for any CDP client
-$wsUrl = $client->cloudBrowserUrl(new BrowserConfig(proxyPool: 'residential', country: 'us'));
+$wsUrl = $client->cloudBrowserUrl(new BrowserConfig(networkPolicy: NetworkPolicy::block('httpbin.dev')));
 
 // Past the anti-bot first: the browser comes back with its cookies and clearance
 $session = $client->cloudBrowserUnblock(new UnblockConfig(url: 'https://web-scraping.dev/products'));
 // $session['ws_url'] is the browser's CDP URL: connect your CDP client to it
 $client->cloudBrowserSessionStop($session['session_id']);
 ```
+
+An allow rule blocks every unmatched host. For example, `NetworkPolicy::allow('web-scraping.dev')` allows that domain and its subdomains.
 
 Both URLs carry your API key, and `cloudBrowserUrl()` also the
 `BrowserConfig` secrets you set (`vaultKey`, VNC and WebRTC passwords, a BYOP
