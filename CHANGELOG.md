@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- PHP 8.6 support.
+- `guzzlehttp/promises` is a declared dependency, `^2.6.0`: `scrapeBatchAsync()` returns its `PromiseInterface`, and
+  2.6.0 is its first release that raises no deprecation on PHP 8.6. It was installed through `guzzlehttp/guzzle`
+  already.
+  To do: if your lock holds `guzzlehttp/promises` 2.5 or older, update it.
+- The archive Composer installs no longer holds the tests, the examples and the development files.
+
 ## 0.0.2 (2026-11-15)
 
 - The docs name the proxy pools the API takes: `ProxyPool::PublicDatacenterPool` (the default), `PublicResidentialPool`

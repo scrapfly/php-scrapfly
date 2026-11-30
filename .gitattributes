@@ -1,0 +1,11 @@
+# Left out of the dist archive Composer installs, which GitHub builds with git archive: it holds src/, composer.json,
+# the README, the license and the changelog.
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.internal-refs-allow export-ignore
+/examples export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/scripts export-ignore
+/tests export-ignore
