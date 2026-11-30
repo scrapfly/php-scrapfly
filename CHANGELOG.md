@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-11-30)
 
 - PHP 8.6 support.
 - `guzzlehttp/promises` is a declared dependency, `^2.6.0`: `scrapeBatchAsync()` returns its `PromiseInterface`, and
@@ -8,6 +8,10 @@
   already.
   To do: if your lock holds `guzzlehttp/promises` 2.5 or older, update it.
 - The archive Composer installs no longer holds the tests, the examples and the development files.
+- `BrowserConfig`'s `shareCdp` joins an existing named browser on a new tab.
+- `BrowserConfig`'s `networkPolicy` takes a `NetworkPolicy`, which allows or blocks domains (with their subdomains) and
+  IP addresses for the session: `NetworkPolicy::allow('web-scraping.dev')`, `NetworkPolicy::block('httpbin.dev')`.
+  An allow rule blocks every host it does not match.
 
 ## 0.0.2 (2026-11-15)
 
