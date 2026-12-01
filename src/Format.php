@@ -10,6 +10,7 @@ enum Format: string
     case Json = 'json';
     case Text = 'text';
     case Markdown = 'markdown';
+    case Axtree = 'axtree';
     case CleanHtml = 'clean_html';
     case Raw = 'raw';
 }

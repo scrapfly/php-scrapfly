@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Scrapfly;
 
-/** Options of the markdown, text and clean_html formats, appended to `format`. */
+/** Options of the markdown, axtree, text and clean_html formats, appended to `format`. */
 enum FormatOption: string
 {
     case NoLinks = 'no_links';

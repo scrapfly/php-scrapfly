@@ -6,6 +6,8 @@ namespace Scrapfly\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Scrapfly\CrawlerConfig;
+use Scrapfly\CrawlerContentFormat;
 use Scrapfly\Exception\ScrapeConfigException;
 use Scrapfly\Format;
 use Scrapfly\FormatOption;
@@ -155,5 +157,21 @@ final class ScrapeConfigTest extends TestCase
         self::assertTrue(ProxyPool::PublicDatacenterPool->isLegacy());
         self::assertFalse(ProxyPool::PublicTorPool->isLegacy());
         self::assertFalse(ProxyPool::Auto->isLegacy());
+    }
+
+    public function testAxtreeFormatAndCrawlerContentFormat(): void
+    {
+        $params = (new ScrapeConfig(
+            url: 'https://web-scraping.dev/products',
+            format: Format::Axtree,
+            formatOptions: [FormatOption::NoLinks, FormatOption::OnlyContent],
+        ))->toApiParams('k');
+        self::assertSame('axtree:no_links,only_content', $params['format']);
+
+        $crawl = (new CrawlerConfig(
+            url: 'https://web-scraping.dev/products',
+            contentFormats: [CrawlerContentFormat::Axtree],
+        ))->toApiBody();
+        self::assertSame(['axtree'], $crawl['content_formats']);
     }
 }
