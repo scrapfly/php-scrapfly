@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-04)
+
+- The `axtree` format, a compact outline of the page's accessibility tree: `Format::Axtree` for a scrape (its
+  `FormatOption`s apply: `axtree:no_links,only_content`) and `CrawlerContentFormat::Axtree` for a crawler's
+  `contentFormats`.
+
 ## 0.1.0 (2026-11-30)
 
 - PHP 8.6 support.
