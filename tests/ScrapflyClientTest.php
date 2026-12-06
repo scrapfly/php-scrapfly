@@ -7,8 +7,11 @@ namespace Scrapfly\Tests;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Scrapfly\CrawlerContentFormat;
 use Scrapfly\Exception\ApiHttpClientException;
 use Scrapfly\Exception\BadApiKeyException;
+use Scrapfly\Exception\ConfigException;
 use Scrapfly\Exception\ExtractionApiException;
 use Scrapfly\Exception\ScrapeException;
 use Scrapfly\Exception\ScreenshotApiException;
@@ -19,6 +22,7 @@ use Scrapfly\Exception\UpstreamHttpClientException;
 use Scrapfly\Exception\UpstreamHttpServerException;
 use Scrapfly\ExtractionConfig;
 use Scrapfly\ProxyPool;
+use Scrapfly\ScheduleUpdate;
 use Scrapfly\ScrapeConfig;
 use Scrapfly\ScrapeResponse;
 use Scrapfly\ScrapflyClient;
@@ -476,5 +480,74 @@ final class ScrapflyClientTest extends ClientTestCase
 
         $this->expectException(ApiHttpClientException::class);
         $this->client([self::json(['error_id' => 'e', 'http_code' => 403, 'message' => 'suspended'], 403)])->account();
+    }
+
+    /**
+     * Every call that puts an id into its path, its other arguments valid, with an id of "", "." or "..": a call of two
+     * ids has a row for each.
+     *
+     * @return iterable<string, array{\Closure(ScrapflyClient, string): mixed, string}>
+     */
+    public static function callsOfAnEmptyOrDotSegmentId(): iterable
+    {
+        $calls = [
+            'cloudBrowserSessionStop' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserSessionStop($id),
+            'cloudBrowserSession' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserSession($id),
+            'cloudBrowserRunInfo' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserRunInfo($id),
+            'cloudBrowserRunStop' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserRunStop($id),
+            'cloudBrowserPlayback' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserPlayback($id),
+            'cloudBrowserVideo' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVideo($id),
+            'cloudBrowserExtensionGet' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserExtensionGet($id),
+            'cloudBrowserExtensionDelete' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserExtensionDelete($id),
+            'cloudBrowserVaultGet' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultGet($id),
+            'cloudBrowserVaultUpdate' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultUpdate($id, name: 'logins'),
+            'cloudBrowserVaultDelete' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultDelete($id),
+            'cloudBrowserVaultRotate' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultRotate($id, 'vault-key'),
+            'cloudBrowserVaultItemList' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemList($id),
+            'cloudBrowserVaultItemCreate' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemCreate($id, 'vault-key', 'password', 'web-scraping.dev', 'https://web-scraping.dev', ['password' => 'hunter2']),
+            'cloudBrowserVaultItemUpdate, its vault id' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemUpdate($id, 'item-1', label: 'web-scraping.dev'),
+            'cloudBrowserVaultItemUpdate, its item id' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemUpdate('vault-1', $id, label: 'web-scraping.dev'),
+            'cloudBrowserVaultItemDelete, its vault id' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemDelete($id, 'item-1'),
+            'cloudBrowserVaultItemDelete, its item id' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultItemDelete('vault-1', $id),
+            'cloudBrowserVaultServiceLink' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultServiceLink($id, 'vault-key', 'service-token', ['vault_name' => 'Shared']),
+            'cloudBrowserVaultServiceUpdate' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultServiceUpdate($id),
+            'cloudBrowserVaultServiceUnlink' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultServiceUnlink($id),
+            'cloudBrowserVaultServiceSync' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultServiceSync($id, 'vault-key'),
+            'cloudBrowserVaultServiceTest' => static fn (ScrapflyClient $client, string $id): mixed => $client->cloudBrowserVaultServiceTest($id, 'vault-key'),
+            'crawlStatus' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlStatus($id),
+            'crawlUrls' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlUrls($id),
+            'crawlContents' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlContents($id, CrawlerContentFormat::Markdown),
+            'crawlContent' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlContent($id, 'https://web-scraping.dev/products'),
+            'crawlArtifact' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlArtifact($id),
+            'crawlCancel' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlCancel($id),
+            'crawlRefreshNow' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlRefreshNow($id),
+            'crawlRefreshSettings' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlRefreshSettings($id, enabled: true),
+            'crawlRefreshHistory' => static fn (ScrapflyClient $client, string $id): mixed => $client->crawlRefreshHistory($id),
+            'getSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->getSchedule($id),
+            'updateSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->updateSchedule($id, new ScheduleUpdate(notes: 'weekly')),
+            'cancelSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->cancelSchedule($id),
+            'pauseSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->pauseSchedule($id),
+            'resumeSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->resumeSchedule($id),
+            'executeSchedule' => static fn (ScrapflyClient $client, string $id): mixed => $client->executeSchedule($id),
+        ];
+        foreach ($calls as $name => $call) {
+            foreach (['', '.', '..'] as $id) {
+                yield "{$name}, id \"{$id}\"" => [$call, $id];
+            }
+        }
+    }
+
+    #[DataProvider('callsOfAnEmptyOrDotSegmentId')]
+    public function testAnEmptyOrDotSegmentIdIsRefusedBeforeAnyRequest(\Closure $call, string $id): void
+    {
+        $client = $this->client([self::json([])]);
+
+        try {
+            $call($client, $id);
+            self::fail('the call of an empty or dot segment id did not throw');
+        } catch (ConfigException $exception) {
+            self::assertSame('An id must not be empty, "." or "..": got "' . $id . '"', $exception->getMessage());
+        }
+        self::assertCount(0, $this->sent);
     }
 }

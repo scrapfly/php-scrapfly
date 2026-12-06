@@ -556,7 +556,7 @@ final class ScrapflyClient
     /** @return array<string, mixed> */
     public function getSchedule(string $scheduleId): array
     {
-        return $this->scheduleJson('GET', '/schedules/' . rawurlencode($scheduleId));
+        return $this->scheduleJson('GET', '/schedules/' . self::idSegment($scheduleId));
     }
 
     /**
@@ -591,24 +591,24 @@ final class ScrapflyClient
     /** @return array<string, mixed> */
     public function updateSchedule(string $scheduleId, ScheduleUpdate $update): array
     {
-        return $this->scheduleJson('PATCH', '/schedules/' . rawurlencode($scheduleId), body: (object) $update->toArray());
+        return $this->scheduleJson('PATCH', '/schedules/' . self::idSegment($scheduleId), body: (object) $update->toArray());
     }
 
     public function cancelSchedule(string $scheduleId): void
     {
-        $this->scheduleJson('DELETE', '/schedules/' . rawurlencode($scheduleId));
+        $this->scheduleJson('DELETE', '/schedules/' . self::idSegment($scheduleId));
     }
 
     /** @return array<string, mixed> */
     public function pauseSchedule(string $scheduleId): array
     {
-        return $this->scheduleJson('POST', '/schedules/' . rawurlencode($scheduleId) . '/pause');
+        return $this->scheduleJson('POST', '/schedules/' . self::idSegment($scheduleId) . '/pause');
     }
 
     /** @return array<string, mixed> */
     public function resumeSchedule(string $scheduleId): array
     {
-        return $this->scheduleJson('POST', '/schedules/' . rawurlencode($scheduleId) . '/resume');
+        return $this->scheduleJson('POST', '/schedules/' . self::idSegment($scheduleId) . '/resume');
     }
 
     /**
@@ -618,7 +618,7 @@ final class ScrapflyClient
      */
     public function executeSchedule(string $scheduleId): array
     {
-        return $this->scheduleJson('POST', '/schedules/' . rawurlencode($scheduleId) . '/execute', tries: 1);
+        return $this->scheduleJson('POST', '/schedules/' . self::idSegment($scheduleId) . '/execute', tries: 1);
     }
 
     // -------------------------------------------------------------------------
@@ -731,7 +731,7 @@ final class ScrapflyClient
     public function cloudBrowserSessionStop(string $sessionId): void
     {
         // Sent once: a stop that went through answers 404 when it is sent again.
-        $this->browserJson('POST', '/session/' . rawurlencode($sessionId) . '/stop', tries: 1);
+        $this->browserJson('POST', '/session/' . self::idSegment($sessionId) . '/stop', tries: 1);
     }
 
     /** @return array<string, mixed> sessions, total: the running sessions of the key's project and environment */
@@ -750,7 +750,7 @@ final class ScrapflyClient
      */
     public function cloudBrowserSession(string $sessionId): array
     {
-        return $this->browserJson('GET', '/session/' . rawurlencode($sessionId));
+        return $this->browserJson('GET', '/session/' . self::idSegment($sessionId));
     }
 
     /**
@@ -763,7 +763,7 @@ final class ScrapflyClient
      */
     public function cloudBrowserRunInfo(string $runId): array
     {
-        return $this->browserJson('GET', '/run/' . rawurlencode($runId) . '/info');
+        return $this->browserJson('GET', '/run/' . self::idSegment($runId) . '/info');
     }
 
     /**
@@ -774,13 +774,13 @@ final class ScrapflyClient
     public function cloudBrowserRunStop(string $runId): array
     {
         // Sent once: a stop that went through answers 404 when it is sent again.
-        return $this->browserJson('POST', '/run/' . rawurlencode($runId) . '/stop', tries: 1);
+        return $this->browserJson('POST', '/run/' . self::idSegment($runId) . '/stop', tries: 1);
     }
 
     /** @return array<string, mixed> available, status (`uploading`, `ready`, `unavailable`), metadata, video_url, retry_after_ms */
     public function cloudBrowserPlayback(string $runId): array
     {
-        return $this->browserJson('GET', '/run/' . rawurlencode($runId) . '/playback');
+        return $this->browserJson('GET', '/run/' . self::idSegment($runId) . '/playback');
     }
 
     /**
@@ -806,7 +806,7 @@ final class ScrapflyClient
     /** The video of a debug session, as served. */
     public function cloudBrowserVideo(string $runId): string
     {
-        $response = $this->send('GET', '/run/' . rawurlencode($runId) . '/video', ['key' => $this->key], [RequestOptions::HEADERS => ['accept' => '*/*']], host: $this->cloudBrowserApiHost);
+        $response = $this->send('GET', '/run/' . self::idSegment($runId) . '/video', ['key' => $this->key], [RequestOptions::HEADERS => ['accept' => '*/*']], host: $this->cloudBrowserApiHost);
         if ($response->getStatusCode() >= 300) {
             throw $this->browserException($response);
         }
@@ -823,7 +823,7 @@ final class ScrapflyClient
     /** @return array<string, mixed> */
     public function cloudBrowserExtensionGet(string $extensionId): array
     {
-        return $this->browserJson('GET', '/extension/' . rawurlencode($extensionId));
+        return $this->browserJson('GET', '/extension/' . self::idSegment($extensionId));
     }
 
     /**
@@ -852,7 +852,7 @@ final class ScrapflyClient
     /** @return array<string, mixed> */
     public function cloudBrowserExtensionDelete(string $extensionId): array
     {
-        return $this->browserJson('DELETE', '/extension/' . rawurlencode($extensionId));
+        return $this->browserJson('DELETE', '/extension/' . self::idSegment($extensionId));
     }
 
     /**
@@ -876,7 +876,7 @@ final class ScrapflyClient
     /** @return array<string, mixed> vault */
     public function cloudBrowserVaultGet(string $vaultId): array
     {
-        return $this->browserJson('GET', '/vault/' . rawurlencode($vaultId));
+        return $this->browserJson('GET', '/vault/' . self::idSegment($vaultId));
     }
 
     /** @return array<string, mixed> */
@@ -884,13 +884,13 @@ final class ScrapflyClient
     {
         $body = array_filter(['name' => $name, 'description' => $description], static fn (?string $value): bool => $value !== null);
 
-        return $this->browserJson('PATCH', '/vault/' . rawurlencode($vaultId), [RequestOptions::JSON => (object) $body]);
+        return $this->browserJson('PATCH', '/vault/' . self::idSegment($vaultId), [RequestOptions::JSON => (object) $body]);
     }
 
     /** @return array<string, mixed> */
     public function cloudBrowserVaultDelete(string $vaultId): array
     {
-        return $this->browserJson('DELETE', '/vault/' . rawurlencode($vaultId));
+        return $this->browserJson('DELETE', '/vault/' . self::idSegment($vaultId));
     }
 
     /**
@@ -900,13 +900,13 @@ final class ScrapflyClient
      */
     public function cloudBrowserVaultRotate(string $vaultId, #[\SensitiveParameter] string $currentVaultKey): array
     {
-        return $this->browserJson('POST', '/vault/' . rawurlencode($vaultId) . '/rotate', self::vaultKeyHeader($currentVaultKey));
+        return $this->browserJson('POST', '/vault/' . self::idSegment($vaultId) . '/rotate', self::vaultKeyHeader($currentVaultKey));
     }
 
     /** @return array<string, mixed> items, their secrets left out */
     public function cloudBrowserVaultItemList(string $vaultId): array
     {
-        return $this->browserJson('GET', '/vault/' . rawurlencode($vaultId) . '/item');
+        return $this->browserJson('GET', '/vault/' . self::idSegment($vaultId) . '/item');
     }
 
     /**
@@ -928,7 +928,7 @@ final class ScrapflyClient
     ): array {
         $body = ['type' => $type, 'label' => $label, 'origin' => $origin, 'secret' => $secret] + ($username === null ? [] : ['username' => $username]);
 
-        return $this->browserJson('POST', '/vault/' . rawurlencode($vaultId) . '/item', [RequestOptions::JSON => $body] + self::vaultKeyHeader($vaultKey));
+        return $this->browserJson('POST', '/vault/' . self::idSegment($vaultId) . '/item', [RequestOptions::JSON => $body] + self::vaultKeyHeader($vaultKey));
     }
 
     /**
@@ -956,13 +956,13 @@ final class ScrapflyClient
         }
         $body = array_filter(['label' => $label, 'origin' => $origin, 'username' => $username, 'secret' => $secret, 'type' => $secret === null ? null : $type], static fn (mixed $value): bool => $value !== null);
 
-        return $this->browserJson('PATCH', '/vault/' . rawurlencode($vaultId) . '/item/' . rawurlencode($itemId), [RequestOptions::JSON => (object) $body] + ($vaultKey === null ? [] : self::vaultKeyHeader($vaultKey)));
+        return $this->browserJson('PATCH', '/vault/' . self::idSegment($vaultId) . '/item/' . self::idSegment($itemId), [RequestOptions::JSON => (object) $body] + ($vaultKey === null ? [] : self::vaultKeyHeader($vaultKey)));
     }
 
     /** @return array<string, mixed> */
     public function cloudBrowserVaultItemDelete(string $vaultId, string $itemId): array
     {
-        return $this->browserJson('DELETE', '/vault/' . rawurlencode($vaultId) . '/item/' . rawurlencode($itemId));
+        return $this->browserJson('DELETE', '/vault/' . self::idSegment($vaultId) . '/item/' . self::idSegment($itemId));
     }
 
     /**
@@ -984,7 +984,7 @@ final class ScrapflyClient
     ): array {
         $body = ['linked_service' => $linkedService, 'token' => $token, 'linked_service_data' => (object) self::withoutTokenItem($linkedServiceData)];
 
-        return $this->browserJson('POST', '/vault/' . rawurlencode($vaultId) . '/service', [RequestOptions::JSON => $body] + self::vaultKeyHeader($vaultKey));
+        return $this->browserJson('POST', '/vault/' . self::idSegment($vaultId) . '/service', [RequestOptions::JSON => $body] + self::vaultKeyHeader($vaultKey));
     }
 
     /**
@@ -1008,7 +1008,7 @@ final class ScrapflyClient
         }
         $body = ['token' => $token ?? ''] + ($linkedServiceData === null ? [] : ['linked_service_data' => (object) self::withoutTokenItem($linkedServiceData)]);
 
-        return $this->browserJson('PATCH', '/vault/' . rawurlencode($vaultId) . '/service', [RequestOptions::JSON => $body] + ($vaultKey === null ? [] : self::vaultKeyHeader($vaultKey)));
+        return $this->browserJson('PATCH', '/vault/' . self::idSegment($vaultId) . '/service', [RequestOptions::JSON => $body] + ($vaultKey === null ? [] : self::vaultKeyHeader($vaultKey)));
     }
 
     /**
@@ -1018,7 +1018,7 @@ final class ScrapflyClient
      */
     public function cloudBrowserVaultServiceUnlink(string $vaultId, bool $keepItems = true): array
     {
-        return $this->browserJson('DELETE', '/vault/' . rawurlencode($vaultId) . '/service', query: ['keep_items' => Util::bool($keepItems)]);
+        return $this->browserJson('DELETE', '/vault/' . self::idSegment($vaultId) . '/service', query: ['keep_items' => Util::bool($keepItems)]);
     }
 
     /**
@@ -1028,7 +1028,7 @@ final class ScrapflyClient
      */
     public function cloudBrowserVaultServiceSync(string $vaultId, #[\SensitiveParameter] string $vaultKey): array
     {
-        return $this->browserJson('POST', '/vault/' . rawurlencode($vaultId) . '/service/sync', self::vaultKeyHeader($vaultKey));
+        return $this->browserJson('POST', '/vault/' . self::idSegment($vaultId) . '/service/sync', self::vaultKeyHeader($vaultKey));
     }
 
     /**
@@ -1049,7 +1049,7 @@ final class ScrapflyClient
         // No body at all rather than {}: the server reads a probe without one as "test the sealed token".
         $options = $body === [] ? [] : [RequestOptions::JSON => $body];
 
-        return $this->browserJson('POST', '/vault/' . rawurlencode($vaultId) . '/service/test', $options + self::vaultKeyHeader($vaultKey));
+        return $this->browserJson('POST', '/vault/' . self::idSegment($vaultId) . '/service/test', $options + self::vaultKeyHeader($vaultKey));
     }
 
     // -------------------------------------------------------------------------
@@ -1088,7 +1088,7 @@ final class ScrapflyClient
 
     public function crawlStatus(string $uuid): CrawlerStatus
     {
-        $response = $this->send('GET', '/crawl/' . rawurlencode($uuid) . '/status', ['key' => $this->key]);
+        $response = $this->send('GET', '/crawl/' . self::idSegment($uuid) . '/status', ['key' => $this->key]);
 
         return new CrawlerStatus($this->crawlerJson($response));
     }
@@ -1098,7 +1098,7 @@ final class ScrapflyClient
      */
     public function crawlUrls(string $uuid, string $status = 'visited', int $page = 1, int $perPage = 100): CrawlerUrls
     {
-        $response = $this->send('GET', '/crawl/' . rawurlencode($uuid) . '/urls', [
+        $response = $this->send('GET', '/crawl/' . self::idSegment($uuid) . '/urls', [
             'key' => $this->key,
             'status' => $status,
             'page' => (string) $page,
@@ -1121,7 +1121,7 @@ final class ScrapflyClient
         if ($offset !== null) {
             $params['offset'] = (string) $offset;
         }
-        $data = $this->crawlerJson($this->send('GET', '/crawl/' . rawurlencode($uuid) . '/contents', $params));
+        $data = $this->crawlerJson($this->send('GET', '/crawl/' . self::idSegment($uuid) . '/contents', $params));
 
         return new CrawlerContents($data['contents'] ?? [], $data['links'] ?? []);
     }
@@ -1129,7 +1129,7 @@ final class ScrapflyClient
     /** One page of a crawl, as stored. */
     public function crawlContent(string $uuid, string $url, CrawlerContentFormat|string $format = CrawlerContentFormat::Markdown): string
     {
-        $response = $this->send('GET', '/crawl/' . rawurlencode($uuid) . '/contents', [
+        $response = $this->send('GET', '/crawl/' . self::idSegment($uuid) . '/contents', [
             'key' => $this->key,
             'formats' => Util::value($format),
             'url' => $url,
@@ -1145,7 +1145,7 @@ final class ScrapflyClient
     /** @param string $type `warc` or `har` */
     public function crawlArtifact(string $uuid, string $type = 'warc'): CrawlerArtifact
     {
-        $response = $this->send('GET', '/crawl/' . rawurlencode($uuid) . '/artifact', ['key' => $this->key, 'type' => $type], [
+        $response = $this->send('GET', '/crawl/' . self::idSegment($uuid) . '/artifact', ['key' => $this->key, 'type' => $type], [
             RequestOptions::HEADERS => ['accept' => '*/*'],
         ]);
         if ($response->getStatusCode() >= 300) {
@@ -1158,7 +1158,7 @@ final class ScrapflyClient
     /** Stop a crawl. Cancelling a finished crawl is a no-op. */
     public function crawlCancel(string $uuid): bool
     {
-        $response = $this->send('POST', '/crawl/' . rawurlencode($uuid) . '/cancel', ['key' => $this->key]);
+        $response = $this->send('POST', '/crawl/' . self::idSegment($uuid) . '/cancel', ['key' => $this->key]);
         if ($response->getStatusCode() >= 300) {
             throw $this->crawlerException($response, $this->decodeJson($response));
         }
@@ -1174,7 +1174,7 @@ final class ScrapflyClient
      */
     public function crawlRefreshNow(string $uuid): array
     {
-        return self::refreshBlock($this->crawlerJson($this->send('POST', '/crawl/' . rawurlencode($uuid) . '/refresh', ['key' => $this->key], tries: 1)));
+        return self::refreshBlock($this->crawlerJson($this->send('POST', '/crawl/' . self::idSegment($uuid) . '/refresh', ['key' => $this->key], tries: 1)));
     }
 
     /**
@@ -1196,7 +1196,7 @@ final class ScrapflyClient
         // The request names what POST /crawl names; the answer is the refresh block.
         $body = array_filter(['refresh' => $enabled, 'refresh_interval' => $intervalSeconds], static fn (bool|int|null $value): bool => $value !== null);
 
-        return self::refreshBlock($this->crawlerJson($this->send('PATCH', '/crawl/' . rawurlencode($uuid) . '/refresh', ['key' => $this->key], [RequestOptions::JSON => $body])));
+        return self::refreshBlock($this->crawlerJson($this->send('PATCH', '/crawl/' . self::idSegment($uuid) . '/refresh', ['key' => $this->key], [RequestOptions::JSON => $body])));
     }
 
     /** @return list<array<string, mixed>> the crawl's refresh runs, newest last; the API keeps the last 50 */
@@ -1207,7 +1207,7 @@ final class ScrapflyClient
             $params['limit'] = (string) $limit;
         }
 
-        return self::refreshBlock($this->crawlerJson($this->send('GET', '/crawl/' . rawurlencode($uuid) . '/refresh/history', $params)))['history'] ?? [];
+        return self::refreshBlock($this->crawlerJson($this->send('GET', '/crawl/' . self::idSegment($uuid) . '/refresh/history', $params)))['history'] ?? [];
     }
 
     /**
@@ -2053,6 +2053,16 @@ final class ScrapflyClient
     private function browserException(ResponseInterface $response): ScrapflyException
     {
         return $this->apiException($this->decodeJson($response), $response->getStatusCode(), CloudBrowserException::class);
+    }
+
+    /** An id as one escaped path segment. An id of "", "." or ".." throws a ConfigException before any request. */
+    private static function idSegment(string $id): string
+    {
+        if ($id === '' || $id === '.' || $id === '..') {
+            throw new ConfigException('An id must not be empty, "." or "..": got "' . $id . '"');
+        }
+
+        return rawurlencode($id);
     }
 
     /** @return array<string, mixed> */

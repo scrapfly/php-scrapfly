@@ -11,6 +11,9 @@
 - A Cloud Browser call whose 2xx answer is not a JSON object (an HTML page, an empty body, a JSON string or `null`)
   throws a `ScrapflyException` with the status: it returned `['message' => ...]` as if it were the answer.
   `crawlPromptAnswer()` and `crawlExtract()` throw it too for a JSON answer that is not an object.
+- Every call that puts an id into its path (a Cloud Browser session, run, extension, vault or vault item, a crawl, a
+  schedule) throws a `ConfigException` before any request for an id of `""`, `"."` or `".."`, which the HTTP client
+  resolved to another route: `cloudBrowserExtensionDelete('..')` sent its `DELETE` to `/`.
 
 ## 0.2.0 (2026-12-04)
 
