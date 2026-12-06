@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Scrapfly\BrowserConfig;
 use Scrapfly\Exception\CloudBrowserException;
 use Scrapfly\Exception\ConfigException;
+use Scrapfly\Exception\ScrapflyException;
 use Scrapfly\Exception\TransportException;
 use Scrapfly\NetworkPolicy;
 use Scrapfly\ScrapflyClient;
@@ -310,6 +311,59 @@ final class CloudBrowserTest extends ClientTestCase
         } catch (TransportException) {
         }
         self::assertCount($sends, $this->sent);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function successesThatAreNotAJsonObject(): iterable
+    {
+        yield 'an HTML page' => ['<html><body>Bad gateway</body></html>', 'The API answered a body that is not JSON: Syntax error'];
+        yield 'an empty body' => ['', 'The API answered a body that is not JSON: Syntax error'];
+        yield 'a JSON string' => ['"ok"', 'The API answered a JSON string, not an object'];
+        yield 'JSON null' => ['null', 'The API answered a JSON null, not an object'];
+        yield 'a JSON number' => ['1', 'The API answered a JSON number, not an object'];
+    }
+
+    #[DataProvider('successesThatAreNotAJsonObject')]
+    public function testACloudBrowserSuccessThatIsNotAJsonObjectThrows(string $body, string $message): void
+    {
+        $client = $this->browserClient([new Response(200, ['content-type' => 'text/html'], $body)]);
+
+        try {
+            $client->cloudBrowserSessions();
+            self::fail('a 200 that is not a JSON object read as the answer');
+        } catch (ScrapflyException $exception) {
+            self::assertSame(200, $exception->getHttpStatusCode());
+            self::assertSame($message, $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string, array<mixed>}> */
+    public static function successesThatAreTheAnswer(): iterable
+    {
+        yield 'an empty object' => ['{}', []];
+        yield 'a list' => ['[{"session_id":"s1"}]', [['session_id' => 's1']]];
+    }
+
+    /** @param array<mixed> $answer */
+    #[DataProvider('successesThatAreTheAnswer')]
+    public function testACloudBrowserSuccessThatIsAJsonObjectOrListIsTheAnswer(string $body, array $answer): void
+    {
+        $client = $this->browserClient([new Response(200, ['content-type' => 'application/json'], $body)]);
+
+        self::assertSame($answer, $client->cloudBrowserSessions());
+    }
+
+    public function testACloudBrowserErrorThatIsNotJsonThrowsItsBody(): void
+    {
+        $client = $this->browserClient([new Response(403, ['content-type' => 'text/html'], '<html>Forbidden</html>')]);
+
+        try {
+            $client->cloudBrowserSessions();
+            self::fail('a 403 did not throw');
+        } catch (CloudBrowserException $exception) {
+            self::assertSame(403, $exception->getHttpStatusCode());
+            self::assertSame('<html>Forbidden</html>', $exception->getMessage());
+        }
     }
 
     public function testVaultCallsSendTheKeyAsAHeaderOnly(): void

@@ -1726,7 +1726,12 @@ final class ScrapflyClient
         return new CrawlerPromptEvent($event, is_array($payload) ? $payload : (string) $payload);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The answer's decoded JSON object or list. Strict, a body that is not JSON, or JSON that is a scalar or null,
+     * throws; otherwise it comes back as the data's `message`.
+     *
+     * @return array<string, mixed>
+     */
     private function decodeJson(ResponseInterface $response, bool $strict = false): array
     {
         $body = (string) $response->getBody();
@@ -1739,8 +1744,21 @@ final class ScrapflyClient
 
             return ['message' => substr($body, 0, 500)];
         }
+        if (is_array($data)) {
+            return $data;
+        }
+        if ($strict) {
+            $type = match (true) {
+                is_string($data) => 'string',
+                is_bool($data) => 'boolean',
+                $data === null => 'null',
+                default => 'number',
+            };
 
-        return is_array($data) ? $data : ['message' => $body];
+            throw new ScrapflyException("The API answered a JSON {$type}, not an object", httpStatusCode: $response->getStatusCode());
+        }
+
+        return ['message' => $body];
     }
 
     /** @return array<string, mixed> */
@@ -2028,7 +2046,8 @@ final class ScrapflyClient
             throw $this->browserException($response);
         }
 
-        return $this->decodeJson($response);
+        // A 2xx that is not a JSON object throws.
+        return $this->decodeJson($response, strict: true);
     }
 
     private function browserException(ResponseInterface $response): ScrapflyException

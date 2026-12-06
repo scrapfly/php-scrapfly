@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Scrapfly\Tests;
 
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Scrapfly\Crawler\Crawl;
 use Scrapfly\Crawler\CrawlerArtifact;
 use Scrapfly\CrawlerConfig;
@@ -14,6 +15,7 @@ use Scrapfly\Exception\CrawlerConfigException;
 use Scrapfly\Exception\CrawlerException;
 use Scrapfly\Exception\ScrapflyException;
 use Scrapfly\ProxyPool;
+use Scrapfly\ScrapflyClient;
 
 final class CrawlerTest extends ClientTestCase
 {
@@ -218,6 +220,27 @@ final class CrawlerTest extends ClientTestCase
             self::assertSame(500, $exception->getHttpStatusCode());
         }
         self::assertCount(1, $this->sent);
+    }
+
+    /** @return iterable<string, array{\Closure(ScrapflyClient): mixed, string, string}> */
+    public static function generationSuccessesThatAreNotAJsonObject(): iterable
+    {
+        yield 'prompt answer, an HTML page' => [static fn (ScrapflyClient $client): mixed => $client->crawlPromptAnswer(['c1'], 'q'), '<html>Bad gateway</html>', 'The API answered a body that is not JSON: Syntax error'];
+        yield 'extract, a JSON string' => [static fn (ScrapflyClient $client): mixed => $client->crawlExtract(['c1'], 'p', ['type' => 'object']), '"ok"', 'The API answered a JSON string, not an object'];
+    }
+
+    #[DataProvider('generationSuccessesThatAreNotAJsonObject')]
+    public function testAGenerationSuccessThatIsNotAJsonObjectThrows(\Closure $call, string $body, string $message): void
+    {
+        $client = $this->client([new Response(200, ['content-type' => 'text/html'], $body)]);
+
+        try {
+            $call($client);
+            self::fail('a 200 that is not a JSON object read as the answer');
+        } catch (ScrapflyException $exception) {
+            self::assertSame(200, $exception->getHttpStatusCode());
+            self::assertSame($message, $exception->getMessage());
+        }
     }
 
     public function testBadInputIsRefusedBeforeAnyRequest(): void
