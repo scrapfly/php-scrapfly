@@ -734,7 +734,7 @@ final class ScrapflyClient
         $this->browserJson('POST', '/session/' . rawurlencode($sessionId) . '/stop', tries: 1);
     }
 
-    /** @return array<string, mixed> sessions, total: the account's running sessions */
+    /** @return array<string, mixed> sessions, total: the running sessions of the key's project and environment */
     public function cloudBrowserSessions(): array
     {
         return $this->browserJson('GET', '/sessions');
