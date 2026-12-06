@@ -283,7 +283,9 @@ Both URLs carry your API key, and `cloudBrowserUrl()` also the
 `BrowserConfig` secrets you set (`vaultKey`, VNC and WebRTC passwords, a BYOP
 proxy's credentials): keep them out of logs.
 
-The client also manages the account's extensions (`cloudBrowserExtension*`),
+The client also reads a running session (`cloudBrowserSession()`) and a run
+(`cloudBrowserRunInfo()`), stops a run (`cloudBrowserRunStop()`, sent once),
+manages the account's extensions (`cloudBrowserExtension*`),
 credential vaults and their items (`cloudBrowserVault*`), and reads the
 recording of a `debug` session (`cloudBrowserPlayback()`,
 `cloudBrowserWaitForPlayback()`, `cloudBrowserVideo()`). The vault methods

@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Scrapfly\Tests;
 
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Scrapfly\BrowserConfig;
 use Scrapfly\Exception\CloudBrowserException;
 use Scrapfly\Exception\ConfigException;
+use Scrapfly\Exception\TransportException;
 use Scrapfly\NetworkPolicy;
 use Scrapfly\ScrapflyClient;
 use Scrapfly\UnblockConfig;
@@ -164,6 +168,145 @@ final class CloudBrowserTest extends ClientTestCase
             self::assertSame('ERR::BROWSER::SESSION_NOT_FOUND', $e->getErrorCode());
             self::assertSame(404, $e->getHttpStatusCode());
         }
+    }
+
+    /**
+     * The ids hold a space, a slash and a question mark, which the path must escape.
+     *
+     * @return iterable<string, array{\Closure(ScrapflyClient): array<string, mixed>, string, string, array<string, mixed>}>
+     */
+    public static function cloudBrowserCalls(): iterable
+    {
+        yield 'session' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('checkout flow/1'),
+            'GET',
+            '/session/checkout%20flow%2F1',
+            [
+                'session_id' => 'checkout flow/1',
+                'run_id' => 'run-1',
+                'proxy_pool' => 'datacenter',
+                'start_time' => '2026-12-06T10:00:00Z',
+                'runtime_ms' => 4200,
+                'timeout' => 900,
+                'attached_by' => 'playwright',
+                'attached_at' => '2026-12-06T10:00:01Z',
+                'env' => 'LIVE',
+                'project' => 'default',
+                'annotations' => ['team' => 'growth'],
+                'stop_url' => '/run/run-1/stop',
+                'mcp_endpoint' => '/mcp/run-1',
+                'vnc_enabled' => true,
+                'rtc_enabled' => true,
+                'vnc_password' => '1a2b3c4d-vnc-secret',
+                'rtc_username' => 'rtc-user',
+                'rtc_password' => 'rtc-secret',
+                'bandwidth_up' => 10,
+                'bandwidth_down' => 20,
+            ],
+        ];
+        yield 'run info' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('run/1?x'),
+            'GET',
+            '/run/run%2F1%3Fx/info',
+            [
+                'run_id' => 'run/1?x',
+                'state' => 'finished',
+                'start_time' => '2026-12-06T10:00:00Z',
+                'end_time' => '2026-12-06T10:00:31Z',
+                'runtime_ms' => 31000,
+                'bandwidth_up' => 1,
+                'bandwidth_down' => 2,
+                'proxy_pool' => 'residential',
+                'session_id' => 'checkout flow/1',
+                'success' => true,
+                'api_credits' => 12,
+                'navigated_urls' => ['https://web-scraping.dev/products'],
+                'first_url' => 'https://web-scraping.dev/products',
+            ],
+        ];
+        yield 'run stop' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('run/1?x'),
+            'POST',
+            '/run/run%2F1%3Fx/stop',
+            ['success' => true, 'run_id' => 'run/1?x', 'session_id' => 'checkout flow/1', 'message' => 'Session terminated successfully'],
+        ];
+    }
+
+    /** @param array<string, mixed> $answer */
+    #[DataProvider('cloudBrowserCalls')]
+    public function testACloudBrowserCallSendsItsMethodToThePathOfItsId(\Closure $call, string $method, string $path, array $answer): void
+    {
+        $client = $this->browserClient([self::json($answer)]);
+
+        $got = $call($client);
+
+        self::assertSame($answer, $got);
+        self::assertCount(1, $this->sent);
+        $request = $this->sent[0]['request'];
+        self::assertSame($method, $request->getMethod());
+        self::assertSame('https://browser.web-scraping.dev' . $path, (string) $request->getUri()->withQuery(''));
+        self::assertSame(['key' => self::KEY], $this->query());
+    }
+
+    /**
+     * Each route's 404 answer, and the message the exception carries.
+     *
+     * @return iterable<string, array{\Closure(ScrapflyClient): array<string, mixed>, array<string, string>, string}>
+     */
+    public static function cloudBrowserCallsOfAnUnknownId(): iterable
+    {
+        yield 'session' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('s1'),
+            ['error' => 'Session not found or expired'],
+            'Session not found or expired',
+        ];
+        yield 'run info' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('r1'),
+            ['error' => 'run not found', 'message' => 'The run may still be processing. Try again in a few seconds.'],
+            'The run may still be processing. Try again in a few seconds.',
+        ];
+        yield 'run stop' => [
+            static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('r1'),
+            ['error' => 'Session not found or already stopped'],
+            'Session not found or already stopped',
+        ];
+    }
+
+    /** @param array<string, string> $answer */
+    #[DataProvider('cloudBrowserCallsOfAnUnknownId')]
+    public function testACloudBrowserCallOfAnUnknownIdThrowsItsNotFound(\Closure $call, array $answer, string $message): void
+    {
+        $client = $this->browserClient([self::json($answer, 404)]);
+
+        try {
+            $call($client);
+            self::fail('the call of an unknown id did not throw');
+        } catch (CloudBrowserException $exception) {
+            self::assertSame(404, $exception->getHttpStatusCode());
+            self::assertSame($message, $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{\Closure(ScrapflyClient): array<string, mixed>, int}> */
+    public static function cloudBrowserCallReplays(): iterable
+    {
+        yield 'session read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('s1'), 3];
+        yield 'run info read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('r1'), 3];
+        // A stop that went through answers 404 when it is sent again.
+        yield 'run stop, sent once' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('r1'), 1];
+    }
+
+    #[DataProvider('cloudBrowserCallReplays')]
+    public function testACloudBrowserCallIsSentAsOftenAsItsReplayAllows(\Closure $call, int $sends): void
+    {
+        $client = $this->browserClient(array_fill(0, 3, new ConnectException('reset', new Request('GET', '/'))));
+
+        try {
+            $call($client);
+            self::fail('the call through a failed connection did not throw');
+        } catch (TransportException) {
+        }
+        self::assertCount($sends, $this->sent);
     }
 
     public function testVaultCallsSendTheKeyAsAHeaderOnly(): void

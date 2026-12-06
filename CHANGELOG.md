@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `cloudBrowserSession($sessionId)`: one running Cloud Browser session of the key's project and environment, with its
+  `run_id`.
+- `cloudBrowserRunInfo($runId)`: a Cloud Browser run's state, its time and bandwidth, and the API credits it costs.
+- `cloudBrowserRunStop($runId)`: terminates a Cloud Browser run by its run id. It is sent once.
+
 ## 0.2.0 (2026-12-04)
 
 - The `axtree` format, a compact outline of the page's accessibility tree: `Format::Axtree` for a scrape (its

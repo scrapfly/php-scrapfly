@@ -739,6 +739,43 @@ final class ScrapflyClient
         return $this->browserJson('GET', '/sessions');
     }
 
+    /**
+     * One running session of the key's project and environment.
+     *
+     * @return array<string, mixed> session_id, run_id, proxy_pool, start_time, runtime_ms, timeout, attached_at
+     *     ('0001-01-01T00:00:00Z' when no one attached), stop_url, bandwidth_up and bandwidth_down; and, only when set,
+     *     attached_by, env, project, annotations, mcp_endpoint, vnc_enabled, rtc_enabled, vnc_password (the salted form
+     *     '<project_salt>-<vnc_password>' cloudBrowserVncPassword() returns), rtc_username and rtc_password
+     */
+    public function cloudBrowserSession(string $sessionId): array
+    {
+        return $this->browserJson('GET', '/session/' . rawurlencode($sessionId));
+    }
+
+    /**
+     * A run's state (`running` or `finished`), its time and bandwidth, and the API credits it costs (so far, while it
+     * runs). A run that just finished answers 404 until its record is written: ask again a few seconds later.
+     *
+     * @return array<string, mixed> run_id, state, start_time, end_time ('0001-01-01T00:00:00Z' while the run is
+     *     running), runtime_ms, bandwidth_up, bandwidth_down, proxy_pool, success and api_credits; and, only when set,
+     *     session_id, error_code, navigated_urls and first_url
+     */
+    public function cloudBrowserRunInfo(string $runId): array
+    {
+        return $this->browserJson('GET', '/run/' . rawurlencode($runId) . '/info');
+    }
+
+    /**
+     * Terminate a run.
+     *
+     * @return array<string, mixed> success, run_id, session_id, message
+     */
+    public function cloudBrowserRunStop(string $runId): array
+    {
+        // Sent once: a stop that went through answers 404 when it is sent again.
+        return $this->browserJson('POST', '/run/' . rawurlencode($runId) . '/stop', tries: 1);
+    }
+
     /** @return array<string, mixed> available, status (`uploading`, `ready`, `unavailable`), metadata, video_url, retry_after_ms */
     public function cloudBrowserPlayback(string $runId): array
     {
