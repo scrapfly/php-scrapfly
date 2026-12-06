@@ -287,13 +287,16 @@ final class CloudBrowserTest extends ClientTestCase
         }
     }
 
-    /** @return iterable<string, array{\Closure(ScrapflyClient): array<string, mixed>, int}> */
+    /** @return iterable<string, array{\Closure(ScrapflyClient): mixed, int}> */
     public static function cloudBrowserCallReplays(): iterable
     {
         yield 'session read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('s1'), 3];
         yield 'run info read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('r1'), 3];
         // A stop that went through answers 404 when it is sent again.
         yield 'run stop, sent once' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('r1'), 1];
+        yield 'session stop, sent once' => [static function (ScrapflyClient $client): void {
+            $client->cloudBrowserSessionStop('s1');
+        }, 1];
     }
 
     #[DataProvider('cloudBrowserCallReplays')]

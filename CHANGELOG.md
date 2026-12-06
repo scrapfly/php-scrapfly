@@ -6,6 +6,8 @@
   `run_id`.
 - `cloudBrowserRunInfo($runId)`: a Cloud Browser run's state, its time and bandwidth, and the API credits it costs.
 - `cloudBrowserRunStop($runId)`: terminates a Cloud Browser run by its run id. It is sent once.
+- `cloudBrowserSessionStop($sessionId)` is sent once: a failed connection throws at once, not sent again, since a
+  stop that went through answers 404 when it is sent again.
 
 ## 0.2.0 (2026-12-04)
 

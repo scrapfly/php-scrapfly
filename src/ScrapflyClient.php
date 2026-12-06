@@ -730,7 +730,8 @@ final class ScrapflyClient
 
     public function cloudBrowserSessionStop(string $sessionId): void
     {
-        $this->browserJson('POST', '/session/' . rawurlencode($sessionId) . '/stop');
+        // Sent once: a stop that went through answers 404 when it is sent again.
+        $this->browserJson('POST', '/session/' . rawurlencode($sessionId) . '/stop', tries: 1);
     }
 
     /** @return array<string, mixed> sessions, total: the account's running sessions */
