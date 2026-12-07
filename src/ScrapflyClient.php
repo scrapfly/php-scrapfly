@@ -1057,7 +1057,7 @@ final class ScrapflyClient
     // -------------------------------------------------------------------------
 
     /**
-     * Start a crawl. Poll it with crawlStatus(), or drive it with the Crawl helper.
+     * Start a crawl. Poll it with crawlStatus(), or drive it with the Crawl helper. It is sent once.
      *
      * @return array{crawler_uuid: string, status: string}
      */
@@ -1076,7 +1076,7 @@ final class ScrapflyClient
         } else {
             $options = [RequestOptions::JSON => $body];
         }
-        $response = $this->send('POST', '/crawl', ['key' => $this->key], $options);
+        $response = $this->send('POST', '/crawl', ['key' => $this->key], $options, tries: 1);
         $data = $this->crawlerJson($response);
         $uuid = (string) ($data['crawler_uuid'] ?? $data['uuid'] ?? '');
         if ($uuid === '') {

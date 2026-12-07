@@ -8,6 +8,8 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Scrapfly\Crawler\CrawlerStatus;
+use Scrapfly\CrawlerConfig;
 use Scrapfly\CrawlerContentFormat;
 use Scrapfly\Exception\ApiHttpClientException;
 use Scrapfly\Exception\BadApiKeyException;
@@ -222,6 +224,33 @@ final class ScrapflyClientTest extends ClientTestCase
             self::assertFalse($exception->isTimeout());
         }
         self::assertCount(3, $this->sent);
+    }
+
+    /** @return iterable<string, array{\Closure(ScrapflyClient): mixed, int}> */
+    public static function callReplays(): iterable
+    {
+        yield 'session read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('s1'), 3];
+        yield 'run info read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('r1'), 3];
+        // A stop that went through answers 404 when it is sent again.
+        yield 'run stop, sent once' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('r1'), 1];
+        yield 'session stop, sent once' => [static function (ScrapflyClient $client): void {
+            $client->cloudBrowserSessionStop('s1');
+        }, 1];
+        yield 'crawl status read, retried' => [static fn (ScrapflyClient $client): CrawlerStatus => $client->crawlStatus('c1'), 3];
+        yield 'crawl create, sent once' => [static fn (ScrapflyClient $client): array => $client->startCrawl(new CrawlerConfig(url: 'https://web-scraping.dev/products')), 1];
+    }
+
+    #[DataProvider('callReplays')]
+    public function testACallIsSentAsOftenAsItsReplayAllows(\Closure $call, int $sends): void
+    {
+        $client = $this->apiAndBrowserClient(array_fill(0, 3, new ConnectException('reset', new Request('GET', '/'))));
+
+        try {
+            $call($client);
+            self::fail('the call through a failed connection did not throw');
+        } catch (TransportException) {
+        }
+        self::assertCount($sends, $this->sent);
     }
 
     public function testATimeoutIsNotRetried(): void

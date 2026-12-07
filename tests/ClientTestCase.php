@@ -30,6 +30,16 @@ abstract class ClientTestCase extends TestCase
         return new ScrapflyClient(self::KEY, $host, new Client(['handler' => $stack]));
     }
 
+    /** @param list<mixed> $replies responses, or exceptions to throw; the client's API and Cloud Browser hosts both answer them */
+    protected function apiAndBrowserClient(array $replies): ScrapflyClient
+    {
+        $this->sent = [];
+        $stack = HandlerStack::create(new MockHandler($replies));
+        $stack->push(Middleware::history($this->sent));
+
+        return new ScrapflyClient(self::KEY, 'https://api.web-scraping.dev', new Client(['handler' => $stack]), cloudBrowserHost: 'wss://browser.web-scraping.dev/');
+    }
+
     /** @param array<string, mixed> $body */
     protected static function json(array $body, int $status = 200, array $headers = []): Response
     {

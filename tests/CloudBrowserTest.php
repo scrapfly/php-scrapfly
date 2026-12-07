@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Scrapfly\Tests;
 
-use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,7 +21,7 @@ final class CloudBrowserTest extends ClientTestCase
 {
     public function testTheUrlCarriesTheKeyAndEveryOptionSet(): void
     {
-        $url = $this->browserClient([])->cloudBrowserUrl(new BrowserConfig(
+        $url = $this->apiAndBrowserClient([])->cloudBrowserUrl(new BrowserConfig(
             proxyPool: 'residential',
             os: 'linux',
             country: 'us',
@@ -65,7 +61,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testNetworkPolicyReachesTheWebSocketQuery(): void
     {
-        $client = $this->browserClient([]);
+        $client = $this->apiAndBrowserClient([]);
         foreach ([
             [NetworkPolicy::block('httpbin.dev'), ['block' => ['httpbin.dev']]],
             [NetworkPolicy::allow('web-scraping.dev', '192.0.2.7'), ['allow' => ['web-scraping.dev', '192.0.2.7']]],
@@ -88,7 +84,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testVncPasswordIsSaltedWithTheKey(): void
     {
-        $client = $this->browserClient([]);
+        $client = $this->apiAndBrowserClient([]);
 
         self::assertSame(substr(hash('sha256', self::KEY), 0, 8), $client->cloudBrowserProjectSalt());
         self::assertSame($client->cloudBrowserProjectSalt() . '-s3cret', $client->cloudBrowserVncPassword(new BrowserConfig(enableVnc: true, vncPassword: 's3cret')));
@@ -113,7 +109,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testUnblockPostsToTheBrowserHostOnce(): void
     {
-        $client = $this->browserClient([
+        $client = $this->apiAndBrowserClient([
             self::json(['ws_url' => 'wss://browser.web-scraping.dev/cdp/1', 'session_id' => 's1', 'run_id' => 'r1']),
             new \GuzzleHttp\Exception\ConnectException('reset', new \GuzzleHttp\Psr7\Request('POST', '/')),
         ]);
@@ -138,7 +134,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testALongUnblockNavigationIsWaitedFor(): void
     {
-        $client = $this->browserClient([self::json(['ws_url' => 'wss://browser.web-scraping.dev/cdp/1', 'session_id' => 's1', 'run_id' => 'r1'])]);
+        $client = $this->apiAndBrowserClient([self::json(['ws_url' => 'wss://browser.web-scraping.dev/cdp/1', 'session_id' => 's1', 'run_id' => 'r1'])]);
 
         $client->cloudBrowserUnblock(new UnblockConfig(url: 'https://web-scraping.dev/products', timeout: 240));
 
@@ -148,7 +144,7 @@ final class CloudBrowserTest extends ClientTestCase
     public function testAVaultIsCreatedOnce(): void
     {
         // Its key is in this answer only: a second vault would leave the first one's lost.
-        $client = $this->browserClient([new \GuzzleHttp\Exception\ConnectException('empty reply', new \GuzzleHttp\Psr7\Request('POST', '/'))]);
+        $client = $this->apiAndBrowserClient([new \GuzzleHttp\Exception\ConnectException('empty reply', new \GuzzleHttp\Psr7\Request('POST', '/'))]);
 
         try {
             $client->cloudBrowserVaultCreate('shop');
@@ -160,7 +156,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testBrowserErrorsAreTyped(): void
     {
-        $client = $this->browserClient([self::json(['code' => 'ERR::BROWSER::SESSION_NOT_FOUND', 'message' => 'no such session', 'http_code' => 404], 404)]);
+        $client = $this->apiAndBrowserClient([self::json(['code' => 'ERR::BROWSER::SESSION_NOT_FOUND', 'message' => 'no such session', 'http_code' => 404], 404)]);
 
         try {
             $client->cloudBrowserSessionStop('nope');
@@ -237,7 +233,7 @@ final class CloudBrowserTest extends ClientTestCase
     #[DataProvider('cloudBrowserCalls')]
     public function testACloudBrowserCallSendsItsMethodToThePathOfItsId(\Closure $call, string $method, string $path, array $answer): void
     {
-        $client = $this->browserClient([self::json($answer)]);
+        $client = $this->apiAndBrowserClient([self::json($answer)]);
 
         $got = $call($client);
 
@@ -277,7 +273,7 @@ final class CloudBrowserTest extends ClientTestCase
     #[DataProvider('cloudBrowserCallsOfAnUnknownId')]
     public function testACloudBrowserCallOfAnUnknownIdThrowsItsNotFound(\Closure $call, array $answer, string $message): void
     {
-        $client = $this->browserClient([self::json($answer, 404)]);
+        $client = $this->apiAndBrowserClient([self::json($answer, 404)]);
 
         try {
             $call($client);
@@ -286,31 +282,6 @@ final class CloudBrowserTest extends ClientTestCase
             self::assertSame(404, $exception->getHttpStatusCode());
             self::assertSame($message, $exception->getMessage());
         }
-    }
-
-    /** @return iterable<string, array{\Closure(ScrapflyClient): mixed, int}> */
-    public static function cloudBrowserCallReplays(): iterable
-    {
-        yield 'session read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserSession('s1'), 3];
-        yield 'run info read, retried' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunInfo('r1'), 3];
-        // A stop that went through answers 404 when it is sent again.
-        yield 'run stop, sent once' => [static fn (ScrapflyClient $client): array => $client->cloudBrowserRunStop('r1'), 1];
-        yield 'session stop, sent once' => [static function (ScrapflyClient $client): void {
-            $client->cloudBrowserSessionStop('s1');
-        }, 1];
-    }
-
-    #[DataProvider('cloudBrowserCallReplays')]
-    public function testACloudBrowserCallIsSentAsOftenAsItsReplayAllows(\Closure $call, int $sends): void
-    {
-        $client = $this->browserClient(array_fill(0, 3, new ConnectException('reset', new Request('GET', '/'))));
-
-        try {
-            $call($client);
-            self::fail('the call through a failed connection did not throw');
-        } catch (TransportException) {
-        }
-        self::assertCount($sends, $this->sent);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -326,7 +297,7 @@ final class CloudBrowserTest extends ClientTestCase
     #[DataProvider('successesThatAreNotAJsonObject')]
     public function testACloudBrowserSuccessThatIsNotAJsonObjectThrows(string $body, string $message): void
     {
-        $client = $this->browserClient([new Response(200, ['content-type' => 'text/html'], $body)]);
+        $client = $this->apiAndBrowserClient([new Response(200, ['content-type' => 'text/html'], $body)]);
 
         try {
             $client->cloudBrowserSessions();
@@ -348,14 +319,14 @@ final class CloudBrowserTest extends ClientTestCase
     #[DataProvider('successesThatAreTheAnswer')]
     public function testACloudBrowserSuccessThatIsAJsonObjectOrListIsTheAnswer(string $body, array $answer): void
     {
-        $client = $this->browserClient([new Response(200, ['content-type' => 'application/json'], $body)]);
+        $client = $this->apiAndBrowserClient([new Response(200, ['content-type' => 'application/json'], $body)]);
 
         self::assertSame($answer, $client->cloudBrowserSessions());
     }
 
     public function testACloudBrowserErrorThatIsNotJsonThrowsItsBody(): void
     {
-        $client = $this->browserClient([new Response(403, ['content-type' => 'text/html'], '<html>Forbidden</html>')]);
+        $client = $this->apiAndBrowserClient([new Response(403, ['content-type' => 'text/html'], '<html>Forbidden</html>')]);
 
         try {
             $client->cloudBrowserSessions();
@@ -368,7 +339,7 @@ final class CloudBrowserTest extends ClientTestCase
 
     public function testVaultCallsSendTheKeyAsAHeaderOnly(): void
     {
-        $client = $this->browserClient(array_fill(0, 5, self::json(['ok' => true])));
+        $client = $this->apiAndBrowserClient(array_fill(0, 5, self::json(['ok' => true])));
 
         $client->cloudBrowserVaultItemCreate('v1', 'vault-key', 'password', 'Shop', 'https://web-scraping.dev', ['password' => 'p'], username: 'user');
         self::assertSame('vault-key', $this->sent[0]['request']->getHeaderLine('x-vault-key'));
@@ -394,12 +365,12 @@ final class CloudBrowserTest extends ClientTestCase
     public function testANewSecretNeedsTheKeyAndItsType(): void
     {
         $this->expectException(ConfigException::class);
-        $this->browserClient([])->cloudBrowserVaultItemUpdate('v1', 'i1', secret: ['password' => 'p'], type: 'password');
+        $this->apiAndBrowserClient([])->cloudBrowserVaultItemUpdate('v1', 'i1', secret: ['password' => 'p'], type: 'password');
     }
 
     public function testWaitForPlaybackPollsWhileUploading(): void
     {
-        $client = $this->browserClient([
+        $client = $this->apiAndBrowserClient([
             self::json(['status' => 'uploading', 'retry_after_ms' => 1]),
             self::json(['status' => 'ready', 'video_url' => 'https://x/video']),
         ]);
@@ -412,7 +383,7 @@ final class CloudBrowserTest extends ClientTestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'ext') . '.zip';
         file_put_contents($path, 'PK-zip-bytes');
-        $client = $this->browserClient([self::json(['extension' => ['id' => 'e1'], 'is_update' => false])]);
+        $client = $this->apiAndBrowserClient([self::json(['extension' => ['id' => 'e1'], 'is_update' => false])]);
 
         try {
             self::assertSame('e1', $client->cloudBrowserExtensionUpload($path)['extension']['id']);
@@ -422,15 +393,5 @@ final class CloudBrowserTest extends ClientTestCase
         $body = (string) $this->sent[0]['request']->getBody();
         self::assertStringContainsString('name="file"; filename="' . basename($path) . '"', $body);
         self::assertStringContainsString('PK-zip-bytes', $body);
-    }
-
-    /** @param list<mixed> $replies */
-    private function browserClient(array $replies): ScrapflyClient
-    {
-        $this->sent = [];
-        $stack = HandlerStack::create(new MockHandler($replies));
-        $stack->push(Middleware::history($this->sent));
-
-        return new ScrapflyClient(self::KEY, 'https://api.web-scraping.dev', new Client(['handler' => $stack]), cloudBrowserHost: 'wss://browser.web-scraping.dev/');
     }
 }

@@ -8,6 +8,8 @@
 - `cloudBrowserRunStop($runId)`: terminates a Cloud Browser run by its run id. It is sent once.
 - `cloudBrowserSessionStop($sessionId)` is sent once: a failed connection throws at once, not sent again, since a
   stop that went through answers 404 when it is sent again.
+- `startCrawl()` is sent once: a failed connection, an empty reply among them, throws at once, not sent again, since a
+  replay starts a second crawl of the same seed.
 - A Cloud Browser call whose 2xx answer is not a JSON object (an HTML page, an empty body, a JSON string or `null`)
   throws a `ScrapflyException` with the status: it returned `['message' => ...]` as if it were the answer.
   `crawlPromptAnswer()` and `crawlExtract()` throw it too for a JSON answer that is not an object.
