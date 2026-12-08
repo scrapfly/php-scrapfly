@@ -239,7 +239,8 @@ final class CrawlerTest extends ClientTestCase
             self::fail('a 200 that is not a JSON object read as the answer');
         } catch (ScrapflyException $exception) {
             self::assertSame(200, $exception->getHttpStatusCode());
-            self::assertSame($message, $exception->getMessage());
+            // The text after the row's message is PHP's own JSON error.
+            self::assertStringStartsWith($message, $exception->getMessage());
         }
     }
 
