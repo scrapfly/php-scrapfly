@@ -283,6 +283,16 @@ Both URLs carry your API key, and `cloudBrowserUrl()` also the
 `BrowserConfig` secrets you set (`vaultKey`, VNC and WebRTC passwords, a BYOP
 proxy's credentials): keep them out of logs.
 
+With `basicAuth: true`, `cloudBrowserUrl()` leaves the API key out of the URL and
+`cloudBrowserHeaders()` returns it as an `Authorization: Basic` header, for a CDP
+client that sends headers on its WebSocket handshake:
+
+```php
+$config = new BrowserConfig(basicAuth: true);
+$wsUrl = $client->cloudBrowserUrl($config);
+$headers = $client->cloudBrowserHeaders($config); // ['Authorization' => 'Basic ...']
+```
+
 The client also reads a running session (`cloudBrowserSession()`) and a run
 (`cloudBrowserRunInfo()`), stops a run (`cloudBrowserRunStop()`, sent once),
 manages the account's extensions (`cloudBrowserExtension*`),

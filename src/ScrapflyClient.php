@@ -683,12 +683,28 @@ final class ScrapflyClient
      * The CDP WebSocket URL of a Cloud Browser session, for Playwright, Puppeteer or
      * any CDP client. A refused session answers a JSON error frame, then a close
      * frame of code 1008, 1011 or 1013 whose reason starts with the ERR::BROWSER code.
+     * With basicAuth the URL carries no API key: send cloudBrowserHeaders() on the handshake.
      */
     public function cloudBrowserUrl(?BrowserConfig $config = null): string
     {
-        $query = ['api_key' => $this->key] + ($config ?? new BrowserConfig())->toQuery();
+        $config ??= new BrowserConfig();
+        $query = $config->toQuery();
+        if ($config->basicAuth !== true) {
+            $query = ['api_key' => $this->key] + $query;
+        }
 
         return $this->cloudBrowserHost . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * The headers of the Cloud Browser WebSocket handshake: with basicAuth, the
+     * `Authorization: Basic` header carrying this client's API key; otherwise none.
+     *
+     * @return array<string, string>
+     */
+    public function cloudBrowserHeaders(?BrowserConfig $config = null): array
+    {
+        return ($config ?? new BrowserConfig())->websocketHeaders($this->key);
     }
 
     /**

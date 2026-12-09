@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `BrowserConfig(basicAuth: true)` sends the Cloud Browser API key in an `Authorization: Basic` header instead of the
+  `api_key` query parameter: `cloudBrowserHeaders($config)` returns the header, and `cloudBrowserUrl($config)` a URL
+  without the key.
 - `cloudBrowserSession($sessionId)`: one running Cloud Browser session of the key's project and environment, with its
   `run_id`.
 - `cloudBrowserRunInfo($runId)`: a Cloud Browser run's state, its time and bandwidth, and the API credits it costs.

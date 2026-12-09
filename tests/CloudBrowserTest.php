@@ -77,9 +77,23 @@ final class CloudBrowserTest extends ClientTestCase
     {
         $client = new ScrapflyClient(self::KEY);
 
-        $url = 'wss://browser.scrapfly.io?api_key=' . self::KEY;
-        self::assertSame($url, $client->cloudBrowserUrl());
-        self::assertSame($url, $client->cloudBrowserUrl(new BrowserConfig(networkPolicy: new NetworkPolicy())));
+        foreach ([null, new BrowserConfig(networkPolicy: new NetworkPolicy()), new BrowserConfig(basicAuth: false)] as $config) {
+            self::assertSame('wss://browser.scrapfly.io?api_key=' . self::KEY, $client->cloudBrowserUrl($config));
+            self::assertSame([], $client->cloudBrowserHeaders($config));
+        }
+    }
+
+    public function testBasicAuth(): void
+    {
+        $client = $this->apiAndBrowserClient([]);
+        $config = new BrowserConfig(proxyPool: 'datacenter', basicAuth: true);
+
+        $url = $client->cloudBrowserUrl($config);
+        $headers = $client->cloudBrowserHeaders($config);
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        self::assertSame(['proxy_pool' => 'datacenter'], $query);
+        self::assertSame(['Authorization' => 'Basic ' . base64_encode(self::KEY . ':')], $headers);
     }
 
     public function testVncPasswordIsSaltedWithTheKey(): void

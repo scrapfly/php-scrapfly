@@ -32,6 +32,7 @@ final class BrowserConfig
      * @param string|null $byopProxy a proxy of your own, `scheme://user:pass@host:port`
      * @param string|null $vault a credential vault id, opened with `vaultKey`
      * @param list<string> $hitlAllowedNetworks CIDRs allowed to attach over VNC, WebRTC and downloads without a password
+     * @param bool|null $basicAuth send the API key in an `Authorization: Basic` header (websocketHeaders()) instead of the `api_key` query parameter
      */
     public function __construct(
         public ?string $proxyPool = null,
@@ -71,10 +72,26 @@ final class BrowserConfig
         public array $hitlAllowedNetworks = [],
         public ?bool $shareCdp = null,
         public ?NetworkPolicy $networkPolicy = null,
+        public ?bool $basicAuth = null,
     ) {
         if ($timeout !== null && $timeout > self::MAX_TIMEOUT) {
             throw new ConfigException('timeout cannot exceed ' . self::MAX_TIMEOUT . ' seconds');
         }
+    }
+
+    /**
+     * The headers of the WebSocket handshake: with basicAuth, an `Authorization: Basic`
+     * header holding base64("<apiKey>:"); otherwise none.
+     *
+     * @return array<string, string>
+     */
+    public function websocketHeaders(#[\SensitiveParameter] string $apiKey): array
+    {
+        if ($this->basicAuth !== true) {
+            return [];
+        }
+
+        return ['Authorization' => 'Basic ' . base64_encode($apiKey . ':')];
     }
 
     /** @return array<string, string> the query of the WebSocket URL, without the API key */
