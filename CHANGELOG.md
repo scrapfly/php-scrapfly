@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-09)
 
 - `BrowserConfig(basicAuth: true)` sends the Cloud Browser API key in an `Authorization: Basic` header instead of the
   `api_key` query parameter: `cloudBrowserHeaders($config)` returns the header, and `cloudBrowserUrl($config)` a URL
