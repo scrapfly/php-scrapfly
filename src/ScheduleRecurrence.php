@@ -14,6 +14,7 @@ final class ScheduleRecurrence
      * @param string|null $unit `minute`, `hour`, `day`, `week` or `month`, with `interval`
      * @param list<string> $days the week days an interval fires on
      * @param string|null $endsType `never`, `on` (with `endsDate`) or `after` (with `endsCount`)
+     * @param string|null $endsDate `2027-01-31`, or RFC 3339 with its zone, `2027-01-31T09:00:00Z`
      */
     public function __construct(
         public ?string $cron = null,
